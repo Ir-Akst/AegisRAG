@@ -17,9 +17,9 @@ import pickle
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from trustrag.utils.paths import resolve_project_path, Optional, Set, Tuple
+from trustrag.utils.paths import resolve_project_path
 
 @dataclass
 class MultilingualAnalysisResult:
