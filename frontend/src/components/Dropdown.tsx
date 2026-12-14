@@ -54,11 +54,10 @@ export const Dropdown: React.FC<DropdownProps> = ({
       {open && (
         <div
           className={cn(
-            "absolute z-50 mt-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-2",
+            "absolute z-50 mt-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] p-2",
             align === "right" ? "right-0" : "left-0",
             widthClass
           )}
-          style={{ boxShadow: "var(--shadow-overlay)" }}
         >
           {typeof children === "function" ? children(() => setOpen(false)) : children}
         </div>

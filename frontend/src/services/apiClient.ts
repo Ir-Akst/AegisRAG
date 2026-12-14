@@ -55,14 +55,17 @@ export class AegisRAGApiClient {
     this.fetchImpl = fetchImpl || globalThis.fetch.bind(globalThis);
   }
 
-  async request<T>(path: string, { method = "GET", body }: { method?: string; body?: unknown } = {}): Promise<T> {
+  async request<T>(
+    path: string,
+    { method = "GET", body, signal }: { method?: string; body?: unknown; signal?: AbortSignal } = {}
+  ): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
     const token = (this.getToken() || "").trim();
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const opts: RequestInit = { method, headers };
+    const opts: RequestInit = { method, headers, signal };
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -113,12 +116,14 @@ export class AegisRAGApiClient {
       answer = null,
       enableNeural = true,
       topK = 5,
+      signal,
     }: {
       evidence?: string[] | null;
       documents?: CandidateDocInput[] | null;
       answer?: string | null;
       enableNeural?: boolean;
       topK?: number;
+      signal?: AbortSignal;
     } = {}
   ): Promise<VerifyApiResponse> {
     const payload: Record<string, unknown> = {
@@ -129,62 +134,67 @@ export class AegisRAGApiClient {
     if (evidence && evidence.length) payload.evidence = evidence;
     if (documents && documents.length) payload.documents = documents;
     if (answer && answer.trim()) payload.answer = answer;
-    return this.request<VerifyApiResponse>("/api/v1/verify", { method: "POST", body: payload });
+    return this.request<VerifyApiResponse>("/api/v1/verify", { method: "POST", body: payload, signal });
   }
 
   securityScan(
     query: string,
-    { documents = null, topK = 5 }: { documents?: CandidateDocInput[] | null; topK?: number } = {}
+    { documents = null, topK = 5, signal }: { documents?: CandidateDocInput[] | null; topK?: number; signal?: AbortSignal } = {}
   ): Promise<SecurityScanApiResponse> {
     const payload: Record<string, unknown> = { query, top_k: topK };
     if (documents && documents.length) payload.documents = documents;
-    return this.request<SecurityScanApiResponse>("/api/v1/security/scan", { method: "POST", body: payload });
+    return this.request<SecurityScanApiResponse>("/api/v1/security/scan", { method: "POST", body: payload, signal });
   }
 
-  ingestEvidence(documents: CandidateDocInput[]): Promise<EvidenceIngestApiResponse> {
+  ingestEvidence(documents: CandidateDocInput[], signal?: AbortSignal): Promise<EvidenceIngestApiResponse> {
     return this.request<EvidenceIngestApiResponse>("/api/v1/evidence", {
       method: "POST",
       body: { documents },
+      signal,
     });
   }
 
-  analyzeG1(query: string, enableParaphrasing: boolean | null = null): Promise<G1AnalyzeResponse> {
+  analyzeG1(query: string, enableParaphrasing: boolean | null = null, signal?: AbortSignal): Promise<G1AnalyzeResponse> {
     const payload: Record<string, unknown> = { query };
     if (enableParaphrasing !== null) payload.enable_paraphrasing = enableParaphrasing;
-    return this.request<G1AnalyzeResponse>("/api/v1/g1/analyze", { method: "POST", body: payload });
+    return this.request<G1AnalyzeResponse>("/api/v1/g1/analyze", { method: "POST", body: payload, signal });
   }
 
   analyzeG2(
     query: string,
     documents: CandidateDocInput[] | null = null,
-    topK = 5
+    topK = 5,
+    signal?: AbortSignal
   ): Promise<G2AnalyzeResponse> {
     const payload: Record<string, unknown> = { query, top_k: topK };
     if (documents && documents.length) payload.documents = documents;
-    return this.request<G2AnalyzeResponse>("/api/v1/g2/analyze", { method: "POST", body: payload });
+    return this.request<G2AnalyzeResponse>("/api/v1/g2/analyze", { method: "POST", body: payload, signal });
   }
 
   verifyG3(
     query: string,
     answer: string,
-    documents: CandidateDocInput[] | null = null
+    documents: CandidateDocInput[] | null = null,
+    signal?: AbortSignal
   ): Promise<G3VerifyResponse> {
     const payload: Record<string, unknown> = { query, answer };
     if (documents && documents.length) payload.documents = documents;
-    return this.request<G3VerifyResponse>("/api/v1/g3/verify", { method: "POST", body: payload });
+    return this.request<G3VerifyResponse>("/api/v1/g3/verify", { method: "POST", body: payload, signal });
   }
 
-  retrieveEvidence(query: string, topK = 5): Promise<RetrievalEvidenceResponse> {
+  retrieveEvidence(query: string, topK = 5, signal?: AbortSignal): Promise<RetrievalEvidenceResponse> {
     return this.request<RetrievalEvidenceResponse>("/api/v1/evidence/retrieve", {
       method: "POST",
       body: { query, top_k: topK },
+      signal,
     });
   }
 
-  executePipeline(query: string, topK = 5): Promise<PipelineExecuteResponse> {
+  executePipeline(query: string, topK = 5, signal?: AbortSignal): Promise<PipelineExecuteResponse> {
     return this.request<PipelineExecuteResponse>("/api/v1/pipeline/execute", {
       method: "POST",
       body: { query, top_k: topK },
+      signal,
     });
   }
 

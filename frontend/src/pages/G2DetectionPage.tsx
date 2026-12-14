@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Radar } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, Radar, Search } from "lucide-react";
 import {
   Button,
   Card,
@@ -12,6 +12,7 @@ import {
   Input,
   JsonViewer,
   LoadingSkeleton,
+  LongRunNotice,
   MetricCard,
   PageHeader,
   Pagination,
@@ -22,6 +23,7 @@ import {
   Textarea,
 } from "../components";
 import { useAppContext } from "../app/AppContext";
+import { isAbortError, useAbortableAction } from "../hooks/useAbortableAction";
 import type { CandidateDocInput, G2AnalyzeResponse, G2DocumentView } from "../types/api";
 import { formatSignalDisplay, SIGNAL_LABELS, SIGNAL_ORDER } from "../utils/formatters";
 
@@ -112,34 +114,39 @@ export const G2DetectionPage: React.FC = () => {
   const [query, setQuery] = useState("At what temperature does water boil?");
   const [docsJson, setDocsJson] = useState(JSON.stringify(DEFAULT_CANDIDATES, null, 2));
   const [topK, setTopK] = useState(5);
-  const [loading, setLoading] = useState(false);
+  const { loading, elapsedSeconds, run, cancel } = useAbortableAction();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<G2AnalyzeResponse | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<G2DocumentView | null>(null);
   const [activeTab, setActiveTab] = useState("summary");
+  const [tableSearch, setTableSearch] = useState("");
+  const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
   const backendDisabled = !demoMode && connectionState === "offline";
 
   const runG2 = async () => {
-    setLoading(true);
     setError(null);
-    try {
-      const parsed = docsJson.trim() ? (JSON.parse(docsJson) as CandidateDocInput[]) : null;
-      const res = await api.analyzeG2(query, parsed, topK);
-      setResult(res);
-      setPage(1);
-      pushToast(`G2 Finished: ${res.retained_doc_ids.length} kept`, {
-        description: `${res.retained_doc_ids.length} of ${res.candidate_count} candidate passages kept`,
-        tone: res.filtered_doc_ids.length > 0 ? "warn" : "ok",
-      });
-      await refreshTelemetry();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "G2 MSD analysis failed");
-    } finally {
-      setLoading(false);
-    }
+    await run(async (signal) => {
+      try {
+        const parsed = docsJson.trim() ? (JSON.parse(docsJson) as CandidateDocInput[]) : null;
+        const res = await api.analyzeG2(query, parsed, topK, signal);
+        setResult(res);
+        setPage(1);
+        pushToast(`G2 Finished: ${res.retained_doc_ids.length} kept`, {
+          description: `${res.retained_doc_ids.length} of ${res.candidate_count} candidate passages kept`,
+          tone: res.filtered_doc_ids.length > 0 ? "warn" : "ok",
+        });
+        await refreshTelemetry();
+      } catch (err) {
+        if (isAbortError(err)) {
+          pushToast("G2 check canceled", { tone: "info" });
+          return;
+        }
+        setError(err instanceof Error ? err.message : "G2 MSD analysis failed");
+      }
+    });
   };
 
   const summary = useMemo(() => {
@@ -207,11 +214,25 @@ export const G2DetectionPage: React.FC = () => {
     });
   }, [result]);
 
-  const pagedDocs = useMemo(() => {
+  const filteredDocs = useMemo(() => {
     if (!result) return [];
+    const q = tableSearch.trim().toLowerCase();
+    return result.assessments
+      .filter((d) => {
+        if (!q) return true;
+        return (
+          d.document_id.toLowerCase().includes(q) ||
+          (d.source_id || "").toLowerCase().includes(q) ||
+          d.decision.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => (sortAsc ? a.trust_score - b.trust_score : b.trust_score - a.trust_score));
+  }, [result, sortAsc, tableSearch]);
+
+  const pagedDocs = useMemo(() => {
     const start = (page - 1) * pageSize;
-    return result.assessments.slice(start, start + pageSize);
-  }, [page, result]);
+    return filteredDocs.slice(start, start + pageSize);
+  }, [filteredDocs, page]);
 
   const docColumns = [
     {
@@ -353,6 +374,7 @@ export const G2DetectionPage: React.FC = () => {
             <Button
               variant="primary"
               loading={loading}
+              loadingText="Running…"
               disabled={backendDisabled}
               onClick={() => void runG2()}
               icon={<Radar className="w-3.5 h-3.5" />}
@@ -360,10 +382,17 @@ export const G2DetectionPage: React.FC = () => {
               Run G2 Detector
             </Button>
           </div>
+          {loading && <LongRunNotice elapsedSeconds={elapsedSeconds} onCancel={cancel} label="Scoring candidate passages…" />}
         </div>
       </Card>
 
-      {error && <ErrorState title="G2 Analysis Error" message={error} />}
+      {error && (
+        <ErrorState
+          title="G2 Analysis Error"
+          message={error}
+          onRetry={() => void runG2()}
+        />
+      )}
 
       {loading ? (
         <Card title="Scoring Passages">
@@ -430,8 +459,27 @@ export const G2DetectionPage: React.FC = () => {
             <Card
               title="Passage Results"
               subtitle="Click any passage row to inspect individual F1–F6 signal scores."
+              actions={
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => setSortAsc((s) => !s)}
+                  icon={<ArrowUpDown className="w-3 h-3" />}
+                >
+                  Trust: {sortAsc ? "Lowest first" : "Highest first"}
+                </Button>
+              }
             >
               <div className="space-y-3">
+                <Input
+                  value={tableSearch}
+                  onChange={(e) => {
+                    setTableSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Filter passages by ID, source, or classification…"
+                  leftIcon={<Search className="w-3.5 h-3.5" />}
+                />
                 <DataTable
                   columns={docColumns}
                   data={pagedDocs}
@@ -439,15 +487,15 @@ export const G2DetectionPage: React.FC = () => {
                   onRowClick={(d) => setSelectedDoc(d)}
                   emptyState={
                     <EmptyState
-                      title="No Passages Found"
-                      description="No candidate passages were evaluated."
+                      title="No Passages Match"
+                      description="Adjust your search filter or run G2 with candidate passages."
                     />
                   }
                 />
                 <Pagination
                   page={page}
                   pageSize={pageSize}
-                  total={result.assessments.length}
+                  total={filteredDocs.length}
                   onPageChange={setPage}
                 />
               </div>

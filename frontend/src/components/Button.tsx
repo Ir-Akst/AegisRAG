@@ -6,6 +6,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   variant?: "primary" | "secondary" | "accent" | "danger" | "ghost";
   size?: "xs" | "sm" | "md" | "lg";
   loading?: boolean;
+  loadingText?: string;
   icon?: React.ReactNode;
 }
 
@@ -13,6 +14,7 @@ export const Button: React.FC<ButtonProps> = ({
   variant = "primary",
   size = "md",
   loading = false,
+  loadingText,
   icon,
   children,
   className,
@@ -54,7 +56,7 @@ export const Button: React.FC<ButtonProps> = ({
       {...rest}
     >
       {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" strokeWidth={1.75} /> : icon}
-      {children}
+      {loading && loadingText ? loadingText : children}
     </button>
   );
 };

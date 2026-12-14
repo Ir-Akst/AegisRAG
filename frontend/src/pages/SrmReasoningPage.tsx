@@ -10,6 +10,7 @@ import {
   JsonViewer,
   MetricCard,
   PageHeader,
+  PageSkeleton,
   ResultVerdictBanner,
   StatusBadge,
   Tabs,
@@ -18,7 +19,7 @@ import { useAppContext } from "../app/AppContext";
 import { formatTimestamp } from "../utils/formatters";
 
 export const SrmReasoningPage: React.FC = () => {
-  const { srmHealth, status, health, auditRecent } = useAppContext();
+  const { srmHealth, status, health, auditRecent, connectionState, isRefreshing } = useAppContext();
   const [activeTab, setActiveTab] = useState("summary");
 
   const backendHealth = srmHealth?.health || health?.srm_health;
@@ -41,7 +42,9 @@ export const SrmReasoningPage: React.FC = () => {
         subtitle="Check whether the local reasoning model is active or running in fallback mode."
       />
 
-      {!srmHealth && !status ? (
+      {connectionState === "checking" && !srmHealth && !status ? (
+        <PageSkeleton />
+      ) : !srmHealth && !status ? (
         <EmptyState
           title="Reasoning Engine Status Unavailable"
           description="Connect to the backend API to inspect model readiness, fallback status, and checkpoint checks."
@@ -108,6 +111,7 @@ export const SrmReasoningPage: React.FC = () => {
             <Card
               title="Recent Engine Timeouts & Fallback Events"
               subtitle="Audit entries showing reasoning timeouts or fallback switches."
+              refreshing={isRefreshing}
             >
               {recentFailures.length === 0 ? (
                 <EmptyState
@@ -140,6 +144,7 @@ export const SrmReasoningPage: React.FC = () => {
             <Card
               title="Model Information & Checkpoint Integrity"
               subtitle="Reports verified weights and real compute configuration."
+              refreshing={isRefreshing}
             >
               <dl className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-[13px] m-0">
                 <dt className="text-[var(--text-2)]">Active Backend</dt>

@@ -5,7 +5,7 @@ import { Tooltip } from "./Tooltip";
 
 export interface MetricCardProps {
   label: string;
-  value: string | number;
+  value: string | number | null | undefined;
   subtitle?: string;
   icon?: React.ReactNode;
   tone?: Tone;
@@ -21,17 +21,24 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   badge,
   className,
 }) => {
-  const rawStr = value === null || value === undefined ? "Unavailable" : String(value);
-  const isUnavailable = rawStr.toLowerCase().includes("unavailable");
+  const rawStr = value === null || value === undefined || value === "" ? "No data yet" : String(value);
+  const isEmptyValue =
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    rawStr === "—" ||
+    rawStr.toLowerCase().includes("unavailable");
+
+  const resolvedSubtitle = isEmptyValue && (!subtitle || /awaiting/i.test(subtitle)) ? "No data yet" : subtitle;
 
   return (
     <div
       className={cn(
-        "rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-2",
+        "rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-2 min-w-0",
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 min-w-0">
         <span className="text-[12px] font-medium text-[var(--text-2)] truncate">
           {label}
         </span>
@@ -42,9 +49,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         )}
       </div>
 
-      <div className="flex items-baseline justify-between gap-2">
-        {isUnavailable ? (
-          <Tooltip content={rawStr}>
+      <div className="flex items-baseline justify-between gap-2 min-w-0">
+        {isEmptyValue ? (
+          <Tooltip content={rawStr === "—" ? "No data yet" : rawStr}>
             <span
               className="text-[24px] font-semibold tabular-nums leading-tight text-[var(--text-3)] cursor-help"
               aria-label={rawStr}
@@ -53,16 +60,16 @@ export const MetricCard: React.FC<MetricCardProps> = ({
             </span>
           </Tooltip>
         ) : (
-          <span className="text-[24px] font-semibold tabular-nums tracking-tight leading-tight text-[var(--text)]">
+          <span className="text-[24px] font-semibold tabular-nums tracking-tight leading-tight text-[var(--text)] truncate">
             {value}
           </span>
         )}
         {badge}
       </div>
 
-      {subtitle && (
+      {resolvedSubtitle && (
         <p className="text-[12px] text-[var(--text-3)] m-0 truncate">
-          {subtitle}
+          {resolvedSubtitle}
         </p>
       )}
     </div>

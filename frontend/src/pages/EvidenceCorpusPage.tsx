@@ -55,12 +55,45 @@ export const EvidenceCorpusPage: React.FC = () => {
   const [validationState, setValidationState] = useState<"IDLE" | "VALID" | "INVALID">("IDLE");
 
   const [corpusEntries, setCorpusEntries] = useState<LibraryEntry[]>([]);
+  const [corpusLoading, setCorpusLoading] = useState(false);
   const [recentSessionCount, setRecentSessionCount] = useState(0);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("aegisrag_evidence_filters");
+      return saved ? JSON.parse(saved).searchQuery || "" : "";
+    } catch {
+      return "";
+    }
+  });
+  const [sourceFilter, setSourceFilter] = useState(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("aegisrag_evidence_filters");
+      return saved ? JSON.parse(saved).sourceFilter || "" : "";
+    } catch {
+      return "";
+    }
+  });
+  const [statusFilter, setStatusFilter] = useState(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("aegisrag_evidence_filters");
+      return saved ? JSON.parse(saved).statusFilter || "" : "";
+    } catch {
+      return "";
+    }
+  });
   const [sortField, setSortField] = useState<"doc_id" | "source" | "ingestionDate">("ingestionDate");
   const [sortAsc, setSortAsc] = useState(false);
+
+  useEffect(() => {
+    try {
+      globalThis.localStorage?.setItem(
+        "aegisrag_evidence_filters",
+        JSON.stringify({ searchQuery, sourceFilter, statusFilter })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [searchQuery, sourceFilter, statusFilter]);
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [inspectedEntry, setInspectedEntry] = useState<LibraryEntry | null>(null);
@@ -69,6 +102,7 @@ export const EvidenceCorpusPage: React.FC = () => {
   const backendDisabled = !demoMode && connectionState === "offline";
 
   const loadCorpusPreview = useCallback(async () => {
+    setCorpusLoading(true);
     try {
       const ret = await api.retrieveEvidence("water paris aes paracetamol evidence security", 20);
       const mapped: LibraryEntry[] = ret.items.map((item) => ({
@@ -93,6 +127,8 @@ export const EvidenceCorpusPage: React.FC = () => {
       });
     } catch {
       // Handled gracefully by empty state
+    } finally {
+      setCorpusLoading(false);
     }
   }, [api]);
 
@@ -315,12 +351,18 @@ export const EvidenceCorpusPage: React.FC = () => {
         />
         <MetricCard
           label="Added This Session"
-          value={recentSessionCount}
-          subtitle={lastIngest ? `Total corpus: ${lastIngest.total_corpus_size}` : "Session count"}
+          value={!health && recentSessionCount === 0 ? "Unavailable" : recentSessionCount}
+          subtitle={lastIngest ? `Total corpus: ${lastIngest.total_corpus_size}` : !health ? "No data yet" : "Session count"}
         />
       </div>
 
-      {error && <ErrorState title="Ingestion Error" message={error} />}
+      {error && (
+        <ErrorState
+          title="Ingestion Error"
+          message={error}
+          onRetry={() => void handleIngestSingle()}
+        />
+      )}
 
       {/* Simplified Primary Add-Document Card */}
       <Card
@@ -420,6 +462,7 @@ export const EvidenceCorpusPage: React.FC = () => {
             <Button
               variant="primary"
               loading={loading}
+              loadingText="Adding…"
               disabled={backendDisabled}
               onClick={() => void handleIngestSingle()}
               icon={<PlusCircle className="w-3.5 h-3.5" />}
@@ -446,6 +489,7 @@ export const EvidenceCorpusPage: React.FC = () => {
           <Card
             title="Stored Evidence Library"
             subtitle="Search and click any document row to inspect full passage text."
+            refreshing={corpusLoading && corpusEntries.length > 0}
             actions={
               <Button
                 variant="secondary"
@@ -510,6 +554,7 @@ export const EvidenceCorpusPage: React.FC = () => {
                 columns={columns}
                 data={pagedEntries}
                 rowKey={(r) => r.doc_id}
+                loading={corpusLoading}
                 onRowClick={(r) => setInspectedEntry(r)}
                 emptyState={
                   <EmptyState

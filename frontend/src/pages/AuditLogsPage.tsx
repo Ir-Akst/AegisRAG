@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { GitCommitHorizontal, RefreshCw, Search } from "lucide-react";
+import { ArrowUpDown, GitCommitHorizontal, RefreshCw, Search } from "lucide-react";
 import {
   Button,
   Card,
@@ -11,7 +11,6 @@ import {
   ErrorState,
   Input,
   JsonViewer,
-  LoadingSkeleton,
   MetricCard,
   PageHeader,
   Pagination,
@@ -27,14 +26,47 @@ import { formatTimestamp, truncateHash } from "../utils/formatters";
 export const AuditLogsPage: React.FC = () => {
   const { api, connectionState, demoMode } = useAppContext();
 
-  const [eventType, setEventType] = useState("");
-  const [component, setComponent] = useState("");
+  const [eventType, setEventType] = useState(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("aegisrag_audit_filters");
+      return saved ? JSON.parse(saved).eventType || "" : "";
+    } catch {
+      return "";
+    }
+  });
+  const [component, setComponent] = useState(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("aegisrag_audit_filters");
+      return saved ? JSON.parse(saved).component || "" : "";
+    } catch {
+      return "";
+    }
+  });
   const [requestId, setRequestId] = useState("");
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("aegisrag_audit_filters");
+      return saved ? JSON.parse(saved).searchText || "" : "";
+    } catch {
+      return "";
+    }
+  });
+  const [sortAsc, setSortAsc] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 10;
+
+  useEffect(() => {
+    try {
+      globalThis.localStorage?.setItem(
+        "aegisrag_audit_filters",
+        JSON.stringify({ eventType, component, searchText })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [component, eventType, searchText]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,22 +112,24 @@ export const AuditLogsPage: React.FC = () => {
     const fromMs = dateFrom ? new Date(dateFrom).getTime() : null;
     const toMs = dateTo ? new Date(dateTo).getTime() : null;
 
-    return auditData.items.filter((item) => {
-      const ts = new Date(item.timestamp).getTime();
-      if (fromMs !== null && !Number.isNaN(ts) && ts < fromMs) return false;
-      if (toMs !== null && !Number.isNaN(ts) && ts > toMs) return false;
-      if (!q) return true;
-      return (
-        item.request_id.toLowerCase().includes(q) ||
-        item.component.toLowerCase().includes(q) ||
-        item.event_category.toLowerCase().includes(q) ||
-        item.decision.toLowerCase().includes(q) ||
-        item.outcome.toLowerCase().includes(q) ||
-        item.explanation.toLowerCase().includes(q) ||
-        item.entry_hash.toLowerCase().includes(q)
-      );
-    });
-  }, [auditData, dateFrom, dateTo, searchText]);
+    return auditData.items
+      .filter((item) => {
+        const ts = new Date(item.timestamp).getTime();
+        if (fromMs !== null && !Number.isNaN(ts) && ts < fromMs) return false;
+        if (toMs !== null && !Number.isNaN(ts) && ts > toMs) return false;
+        if (!q) return true;
+        return (
+          item.request_id.toLowerCase().includes(q) ||
+          item.component.toLowerCase().includes(q) ||
+          item.event_category.toLowerCase().includes(q) ||
+          item.decision.toLowerCase().includes(q) ||
+          item.outcome.toLowerCase().includes(q) ||
+          item.explanation.toLowerCase().includes(q) ||
+          item.entry_hash.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => (sortAsc ? a.seq - b.seq : b.seq - a.seq));
+  }, [auditData, dateFrom, dateTo, searchText, sortAsc]);
 
   const traceItems = useMemo(() => {
     if (!traceRequestId || !auditData) return [];
@@ -202,6 +236,7 @@ export const AuditLogsPage: React.FC = () => {
               variant="primary"
               size="sm"
               loading={loading}
+              loadingText="Refreshing…"
               disabled={backendDisabled}
               onClick={() => void fetchLogs(page)}
               icon={<RefreshCw className="w-3.5 h-3.5" />}
@@ -297,10 +332,26 @@ export const AuditLogsPage: React.FC = () => {
 
       <Card
         title="Audit Event Ledger"
-        subtitle="Expand any row to inspect hash details and raw JSON, or click a Request ID to trace."
+        subtitle="Click any row to trace its request, or expand to inspect SHA-256 hashes and raw JSON."
+        refreshing={loading && Boolean(auditData)}
+        actions={
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => setSortAsc((s) => !s)}
+            icon={<ArrowUpDown className="w-3 h-3" />}
+          >
+            {sortAsc ? "Oldest first" : "Newest first"}
+          </Button>
+        }
       >
-        {loading ? (
-          <LoadingSkeleton lines={5} />
+        {loading && !auditData ? (
+          <DataTable
+            columns={columns}
+            data={[]}
+            rowKey={(r) => `${r.seq}-${r.entry_hash}`}
+            loading
+          />
         ) : !auditData ? (
           <EmptyState
             title="Audit Records Unavailable"
@@ -312,6 +363,8 @@ export const AuditLogsPage: React.FC = () => {
               columns={columns}
               data={filteredItems.slice(0, pageSize)}
               rowKey={(r) => `${r.seq}-${r.entry_hash}`}
+              onRowClick={(r) => setTraceRequestId(r.request_id)}
+              loading={loading}
               renderExpandedRow={(r) => (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[12px] font-mono">

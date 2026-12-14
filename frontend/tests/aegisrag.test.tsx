@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { AegisRAGApiClient, ApiError } from "../src/services/apiClient";
-import { StartupSplash } from "../src/components";
+import { ErrorBoundary, LongRunNotice, MetricCard, PageSkeleton, StatusBadge } from "../src/components";
+import { App } from "../src/app/App";
 import {
   decisionTone,
   formatPercentileMetric,
@@ -235,22 +236,89 @@ describe("AegisRAG UI modules & interactions", () => {
     expect(container.textContent).toContain("doc_clean_1");
   });
 
-  it("displays the 3-second startup splash and completes cleanly", () => {
-    vi.useFakeTimers();
-    const onComplete = vi.fn();
+  it("renders ErrorBoundary with Reload button and collapsed technical details", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Broken: React.FC = () => {
+      throw new Error("Simulated render boom");
+    };
     const { container } = render(
-      <StartupSplash durationMs={3000} connectionState="connected" onComplete={onComplete} />
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>
     );
+    expect(screen.getByText("Something went wrong displaying this page")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Reload/i })).toBeTruthy();
+    expect(container.textContent).not.toContain("Simulated render boom");
 
-    expect(container.textContent).toContain("AegisRAG");
-    expect(screen.getByText("Backend connected")).toBeTruthy();
-    expect(screen.getByText("Input Guardrail")).toBeTruthy();
-    expect(onComplete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Show technical details"));
+    expect(container.textContent).toContain("Simulated render boom");
+    spy.mockRestore();
+  });
+
+  it("renders PageSkeleton and LongRunNotice cancel after 3 seconds", () => {
+    const { container } = render(<PageSkeleton />);
+    expect(container.querySelectorAll(".aegis-skeleton").length).toBeGreaterThanOrEqual(8);
+
+    const onCancel = vi.fn();
+    const { rerender } = render(<LongRunNotice elapsedSeconds={2} onCancel={onCancel} />);
+    expect(screen.queryByRole("button", { name: /Cancel/i })).toBeNull();
+
+    rerender(<LongRunNotice elapsedSeconds={4} onCancel={onCancel} label="Running neural G3…" />);
+    expect(screen.getByText(/4s elapsed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Cancel/i }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("coordinates static boot overlay with 8s timeout UI and non-blocking offline open", () => {
+    vi.useFakeTimers();
+    const bootEl = document.createElement("div");
+    bootEl.id = "aegis-boot";
+    bootEl.innerHTML = `
+      <div id="aegis-boot-status">Starting…</div>
+      <div id="aegis-boot-timeout" data-visible="false">
+        <button id="aegis-boot-retry" type="button">Retry</button>
+        <button id="aegis-boot-continue" type="button">Continue anyway</button>
+      </div>
+    `;
+    document.body.appendChild(bootEl);
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
+
+    const { unmount } = render(<App />);
+    expect(document.getElementById("aegis-boot-status")?.textContent).toBe("Connecting to backend…");
 
     act(() => {
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(8000);
     });
-    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(document.getElementById("aegis-boot-timeout")?.getAttribute("data-visible")).toBe("true");
+
+    fireEvent.click(document.getElementById("aegis-boot-continue")!);
+    expect(bootEl.classList.contains("aegis-boot--leaving")).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(220);
+    });
+    expect(document.getElementById("aegis-boot")).toBeNull();
+
+    unmount();
+    globalThis.fetch = origFetch;
     vi.useRealTimers();
+  });
+
+  it("normalizes badge labels to sentence case and distinguishes missing data from zero", () => {
+    render(
+      <div>
+        <StatusBadge label="ACTIVE" />
+        <StatusBadge label="AWAITING_RUN" />
+        <MetricCard label="Missing Metric" value={null} />
+        <MetricCard label="Real Zero" value={0} subtitle="Backend returned zero" />
+      </div>
+    );
+    expect(screen.getByText("Active")).toBeTruthy();
+    expect(screen.getByText("Awaiting run")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getByText("No data yet")).toBeTruthy();
+    expect(screen.getByText("0")).toBeTruthy();
   });
 });

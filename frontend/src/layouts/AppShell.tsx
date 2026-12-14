@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronRight,
   Eye,
+  EyeOff,
   KeyRound,
   Menu,
   Monitor,
@@ -50,10 +51,30 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const location = useLocation();
   const activeNav = findNavByPath(location.pathname);
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return globalThis.localStorage?.getItem("aegisrag_sidebar_collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accessModalOpen, setAccessModalOpen] = useState(false);
-  const [tokenDraft, setTokenDraft] = useState(apiToken);
+  const [tokenDraft, setTokenDraft] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  const [dismissedTokenBanner, setDismissedTokenBanner] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        globalThis.localStorage?.setItem("aegisrag_sidebar_collapsed", String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const connStatus = (() => {
     if (connectionState === "connected") {
@@ -69,12 +90,27 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   })();
 
   const handleSaveToken = () => {
-    setApiToken(tokenDraft.trim());
+    const trimmed = tokenDraft.trim();
+    setApiToken(trimmed);
+    setTokenDraft("");
+    setShowToken(false);
     setAccessModalOpen(false);
-    pushToast("Operator token updated", {
-      description: tokenDraft.trim()
-        ? "Bearer token saved to browser sessionStorage. Refreshing telemetry."
-        : "Bearer token cleared from sessionStorage.",
+    pushToast(trimmed ? "Operator token updated" : "Operator token cleared", {
+      description: trimmed
+        ? "Bearer token stored in sessionStorage for this tab."
+        : "Bearer token removed from sessionStorage.",
+      tone: "info",
+    });
+    void refreshTelemetry();
+  };
+
+  const handleClearToken = () => {
+    setTokenDraft("");
+    setApiToken("");
+    setShowToken(false);
+    setAccessModalOpen(false);
+    pushToast("Operator token cleared", {
+      description: "Bearer token removed from sessionStorage.",
       tone: "info",
     });
     void refreshTelemetry();
@@ -127,7 +163,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text)]">
+    <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text)] overflow-x-clip">
       {/* Desktop Sidebar (240px) */}
       <aside
         aria-label="Primary navigation"
@@ -152,7 +188,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             onClick={() => {
-              setTokenDraft(apiToken);
+              setTokenDraft("");
+              setShowToken(false);
               setAccessModalOpen(true);
             }}
             className={cn(
@@ -225,7 +262,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
             <button
               type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
+              onClick={toggleSidebar}
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--text-3)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
@@ -421,7 +458,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     type="button"
                     onClick={() => {
                       close();
-                      setTokenDraft(apiToken);
+                      setTokenDraft("");
+                      setShowToken(false);
                       setAccessModalOpen(true);
                     }}
                     className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[4px] text-[13px] text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
@@ -482,28 +520,40 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         )}
 
-        {/* Bearer Token Required Notice (when backend production auth is active) */}
+        {/* Bearer Token Required Notice (slim dismissible bar, high contrast in light & dark) */}
         {!demoMode &&
+          !dismissedTokenBanner &&
           connectionState === "connected" &&
           health?.auth_mode === "token_required" &&
           !apiToken.trim() && (
-            <div className="px-6 py-2 border-b border-[var(--border)] bg-[var(--info-soft)] text-[var(--info)] flex flex-wrap items-center justify-between gap-2 text-[12px]">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            <div className="px-4 lg:px-6 py-2 border-b border-[var(--border)] border-l-2 border-l-[var(--stage-g1)] bg-[var(--info-soft)] text-[var(--text)] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <div className="flex items-center gap-2 min-w-0">
+                <KeyRound className="w-4 h-4 shrink-0 text-[var(--stage-g1)]" strokeWidth={1.75} />
                 <span>
                   Backend connected in production mode — enter your API Bearer Token to view metrics and run checks.
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setTokenDraft(apiToken);
-                  setAccessModalOpen(true);
-                }}
-                className="font-medium underline cursor-pointer text-[var(--info)]"
-              >
-                Enter API Token
-              </button>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTokenDraft("");
+                    setShowToken(false);
+                    setAccessModalOpen(true);
+                  }}
+                  className="font-medium underline cursor-pointer text-[var(--accent)]"
+                >
+                  Enter API Token
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDismissedTokenBanner(true)}
+                  aria-label="Dismiss token notice"
+                  className="p-0.5 rounded-[4px] text-[var(--text-3)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </button>
+              </div>
             </div>
           )}
 
@@ -514,12 +564,28 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Operator Access & Token Modal */}
       <Modal
         open={accessModalOpen}
-        onClose={() => setAccessModalOpen(false)}
+        onClose={() => {
+          setAccessModalOpen(false);
+          setTokenDraft("");
+          setShowToken(false);
+        }}
         title="Operator Access & API Authentication"
-        subtitle="Configure optional Bearer authentication for protected backend endpoints."
+        subtitle="Configure Bearer authentication for protected backend endpoints."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setAccessModalOpen(false)}>
+            {apiToken.trim() && (
+              <Button variant="ghost" onClick={handleClearToken}>
+                Clear
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setAccessModalOpen(false);
+                setTokenDraft("");
+                setShowToken(false);
+              }}
+            >
               Cancel
             </Button>
             <Button
@@ -534,18 +600,50 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       >
         <div className="space-y-4">
           <AegisAccessBrandCard authMode={health?.auth_mode || "backend_offline"} />
-          <Input
-            label="API Bearer Token"
-            type="password"
-            value={tokenDraft}
-            onChange={(e) => setTokenDraft(e.target.value)}
-            placeholder="Enter TRUSTRAG_API_TOKEN if required..."
-            hint="Stored in browser sessionStorage and sent via Authorization: Bearer header."
-          />
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[var(--text-2)]">
+                API Bearer Token
+              </span>
+              {apiToken.trim() && (
+                <StatusBadge label="Token configured (masked)" tone="ok" />
+              )}
+            </div>
+            <div className="relative flex items-center gap-2">
+              <div className="flex-1">
+                <Input
+                  type={showToken ? "text" : "password"}
+                  autoComplete="off"
+                  value={tokenDraft}
+                  onChange={(e) => setTokenDraft(e.target.value)}
+                  placeholder={apiToken.trim() ? "Enter new token to replace…" : "Paste TRUSTRAG_API_TOKEN…"}
+                  hint="Stored only in sessionStorage for this browser tab (never written to localStorage)."
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowToken((s) => !s)}
+                aria-label={showToken ? "Hide token" : "Show token"}
+                className="h-9 px-2.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-2)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer self-start inline-flex items-center gap-1 text-[12px] font-medium"
+              >
+                {showToken ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>Hide</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>Show</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
           <div className="rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)] p-3 text-[12px] text-[var(--text-2)] flex items-start gap-2">
             <Shield className="w-4 h-4 shrink-0 mt-0.5 text-[var(--text-3)]" strokeWidth={1.75} />
             <span>
-              In production mode, mutating backend endpoints enforce Bearer token verification server-side.
+              In production mode, protected API endpoints require a valid Bearer token. Saved tokens stay masked and are never rendered in the DOM.
             </span>
           </div>
         </div>

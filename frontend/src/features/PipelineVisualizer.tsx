@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowRight, CheckCheck, ExternalLink, Lock, Radar, ShieldCheck } from "lucide-react";
-import { Button, Card, PipelineStageCard, SideDrawer, StatusBadge } from "../components";
+import { Button, Card, InfoHint, PipelineStageCard, SideDrawer, StatusBadge } from "../components";
 import type { StatusApiResponse, SystemHealthResponse } from "../types/api";
 import type { PipelineStageId } from "../types/ui";
 
@@ -28,14 +28,11 @@ const STAGE_SPECS: StageSpec[] = [
     title: "Input Guardrail",
     subtitle: "Pre-Retrieval Screening",
     route: "/g1",
-    badgeText: "ALLOW / FLAG / BLOCK",
+    badgeText: "Allow / Flag / Block",
     highlights: [
-      "Query normalization & SHA-256 audit hash",
-      "Unicode & zero-width obfuscation handling",
-      "Confusable character folding (Cyrillic/Greek)",
-      "Attribution-aware quote masking ([QUOTED_EXAMPLE])",
-      "Regex & TF-IDF semantic classification",
-      "Allow / Flag / Block deterministic outcomes",
+      "Normalizes obfuscated & lookalike text",
+      "Masks quoted examples in reports",
+      "Screens injections before search",
     ],
     details: {
       summary:
@@ -68,14 +65,11 @@ const STAGE_SPECS: StageSpec[] = [
     title: "Multi-Signal Detector",
     subtitle: "Evidence Integrity Gate",
     route: "/g2",
-    badgeText: "Removal Cap: Cr = 0.50",
+    badgeText: "Cap Cr = 0.50",
     highlights: [
-      "F1 — Source credibility / perplexity",
-      "F2 — Embedding norm",
-      "F3 — Query-text alignment",
-      "F4 — Instruction pattern detection",
-      "F5 — Cross-source consensus & polarity conflict",
-      "F6 — Provenance and freshness",
+      "Scores 6 passage trust signals (F1–F6)",
+      "Caps pruning at Cr = 0.50 to avoid DoS",
+      "Filters injected & conflicting chunks",
     ],
     details: {
       summary:
@@ -98,13 +92,11 @@ const STAGE_SPECS: StageSpec[] = [
     title: "Boundary Firewall",
     subtitle: "Generator Isolation Gate",
     route: "/firewall",
-    badgeText: "Fail-Closed Isolation",
+    badgeText: "Fail-closed",
     highlights: [
-      "Quarantine of poisoned & unverified chunks",
-      "XML escaping & structural tag neutralization",
-      "Untrusted evidence isolation from context",
-      "Context sanitization prior to synthesis",
-      "Fail-closed generator-boundary enforcement",
+      "Quarantines poisoned & uncertain chunks",
+      "Escapes XML tags in retrieved text",
+      "Fails closed when zero passages pass",
     ],
     details: {
       summary:
@@ -125,13 +117,11 @@ const STAGE_SPECS: StageSpec[] = [
     title: "Grounded Claim Verifier",
     subtitle: "Post-Generation NLI Gate",
     route: "/g3",
-    badgeText: "DeBERTa-v3-small NLI",
+    badgeText: "DeBERTa NLI",
     highlights: [
-      "Atomic claim extraction (incl. short QA)",
-      "Sliding-window evidence matching",
-      "DeBERTa-v3-small NLI scoring",
-      "Entailment / Contradiction / Neutral",
-      "Contradiction precedence & final decision",
+      "Splits answers into atomic facts",
+      "Aligns 2-sentence evidence windows",
+      "Scores entailment & contradiction (NLI)",
     ],
     details: {
       summary:
@@ -187,17 +177,15 @@ export const PipelineVisualizer: React.FC<PipelineVisualizerProps> = ({ health, 
   return (
     <Card
       title="Three-Stage Defense-in-Depth Pipeline"
-      subtitle="Input check (G1) → Passage check (G2) → Boundary Firewall → Fact check (G3). Click any stage."
+      subtitle="Input check (G1) → Passage check (G2) → Boundary Firewall → Fact check (G3)."
       actions={
-        <span className="text-[12px] font-mono px-2 py-0.5 rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-2)]">
-          Removal Cap Cr = 0.50
-        </span>
+        <InfoHint text="Removal Cap Cr = 0.50 limits how many passages G2 may prune per query; Boundary Firewall and G3 handle remaining risk." />
       }
     >
-      <div className="flex flex-col xl:flex-row items-stretch gap-2">
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-stretch gap-2">
         {STAGE_SPECS.map((stage, idx) => (
           <React.Fragment key={stage.id}>
-            <div className="flex-1 min-w-0 flex">
+            <div className="min-w-0 flex">
               <PipelineStageCard
                 stageCode={stage.stageCode}
                 title={stage.title}
@@ -222,6 +210,10 @@ export const PipelineVisualizer: React.FC<PipelineVisualizerProps> = ({ health, 
             )}
           </React.Fragment>
         ))}
+      </div>
+      <div className="mt-3 pt-2.5 border-t border-[var(--border)] text-[12px] text-[var(--text-3)] font-mono flex flex-wrap items-center justify-between gap-2">
+        <span>Settings used: Removal Cap Cr = 0.50 · Fail-closed boundary isolation</span>
+        <span>Click any stage card to view details</span>
       </div>
 
       {/* Stage Inspection Side Drawer */}

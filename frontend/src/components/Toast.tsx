@@ -30,8 +30,7 @@ export const ToastViewport: React.FC<ToastViewportProps> = ({ toasts, onDismiss 
         return (
           <div
             key={t.id}
-            className="rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-3 flex items-start gap-2.5"
-            style={{ boxShadow: "var(--shadow-overlay)" }}
+            className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] p-3 flex items-start gap-2.5"
           >
             {icon}
             <div className="flex-1 min-w-0">

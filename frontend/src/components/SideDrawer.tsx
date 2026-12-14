@@ -39,8 +39,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl h-full flex flex-col border-l border-[var(--border)] bg-[var(--surface)]"
-        style={{ boxShadow: "var(--shadow-overlay)" }}
+        className="w-full max-w-xl h-full flex flex-col border-l border-[var(--border-strong)] bg-[var(--surface)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-[var(--border)] shrink-0">

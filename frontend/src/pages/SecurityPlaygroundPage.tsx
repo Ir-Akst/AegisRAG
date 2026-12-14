@@ -23,6 +23,7 @@ import {
   Input,
   JsonViewer,
   LoadingSkeleton,
+  LongRunNotice,
   MetricCard,
   PageHeader,
   ResultVerdictBanner,
@@ -32,6 +33,7 @@ import {
   Textarea,
 } from "../components";
 import { useAppContext } from "../app/AppContext";
+import { isAbortError, useAbortableAction } from "../hooks/useAbortableAction";
 import type {
   CandidateDocInput,
   PipelineExecuteResponse,
@@ -161,7 +163,7 @@ export const SecurityPlaygroundPage: React.FC = () => {
   const [enableNeural, setEnableNeural] = useState(true);
   const [topK, setTopK] = useState(5);
 
-  const [loading, setLoading] = useState(false);
+  const { loading, elapsedSeconds, run, cancel } = useAbortableAction();
   const [error, setError] = useState<string | null>(null);
   const [verifyRes, setVerifyRes] = useState<VerifyApiResponse | null>(null);
   const [pipelineRes, setPipelineRes] = useState<PipelineExecuteResponse | null>(null);
@@ -235,69 +237,74 @@ export const SecurityPlaygroundPage: React.FC = () => {
       setError("Please enter a user question before running.");
       return;
     }
-    setLoading(true);
     setError(null);
-    try {
-      const selectedDocs =
-        useDocSelection && candidateDocs.length > 0
-          ? candidateDocs.filter((d) => selectedDocIds.includes(d.doc_id))
-          : null;
+    await run(async (signal) => {
+      try {
+        const selectedDocs =
+          useDocSelection && candidateDocs.length > 0
+            ? candidateDocs.filter((d) => selectedDocIds.includes(d.doc_id))
+            : null;
 
-      if (mode === "verify") {
-        const evidenceLines = evidenceText
-          .split("\n")
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const res = await api.verify(query, {
-          documents: selectedDocs && selectedDocs.length ? selectedDocs : null,
-          evidence: !selectedDocs?.length && evidenceLines.length ? evidenceLines : null,
-          answer: answerText.trim() || null,
-          enableNeural,
-          topK,
-        });
-        setVerifyRes(res);
-        setPipelineRes(null);
-        setScanRes(null);
-        pushToast(`Check finished: ${res.decision}`, {
-          description: `${res.verification_mode} · ${res.execution_time_ms} ms`,
-          tone: res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
-        });
-        pushNotification(
-          `Playground Verify: ${res.decision}`,
-          `Request ${res.request_id} completed in ${res.execution_time_ms} ms`,
-          res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
-          "Playground"
-        );
-      } else if (mode === "pipeline") {
-        const res = await api.executePipeline(query, topK);
-        setPipelineRes(res);
-        setVerifyRes(null);
-        setScanRes(null);
-        pushToast(`Pipeline status: ${res.status}`, {
-          description: `G1=${res.g1_decision} · G3=${res.g3_verdict || "—"} · ${res.latency_ms} ms`,
-          tone: res.status === "OK" ? "ok" : res.status === "BLOCKED" ? "danger" : "warn",
-        });
-      } else {
-        const res = await api.securityScan(query, {
-          documents: selectedDocs && selectedDocs.length ? selectedDocs : null,
-          topK,
-        });
-        setScanRes(res);
-        setVerifyRes(null);
-        setPipelineRes(null);
-        pushToast(`Pre-scan finished: ${res.decision}`, {
-          description: `${res.g2_retained_count} of ${res.g2_evaluated_count} passages kept`,
-          tone: res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
-        });
+        if (mode === "verify") {
+          const evidenceLines = evidenceText
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const res = await api.verify(query, {
+            documents: selectedDocs && selectedDocs.length ? selectedDocs : null,
+            evidence: !selectedDocs?.length && evidenceLines.length ? evidenceLines : null,
+            answer: answerText.trim() || null,
+            enableNeural,
+            topK,
+            signal,
+          });
+          setVerifyRes(res);
+          setPipelineRes(null);
+          setScanRes(null);
+          pushToast(`Check finished: ${res.decision}`, {
+            description: `${res.verification_mode} · ${res.execution_time_ms} ms`,
+            tone: res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
+          });
+          pushNotification(
+            `Playground Verify: ${res.decision}`,
+            `Request ${res.request_id} completed in ${res.execution_time_ms} ms`,
+            res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
+            "Playground"
+          );
+        } else if (mode === "pipeline") {
+          const res = await api.executePipeline(query, topK, signal);
+          setPipelineRes(res);
+          setVerifyRes(null);
+          setScanRes(null);
+          pushToast(`Pipeline status: ${res.status}`, {
+            description: `G1=${res.g1_decision} · G3=${res.g3_verdict || "—"} · ${res.latency_ms} ms`,
+            tone: res.status === "OK" ? "ok" : res.status === "BLOCKED" ? "danger" : "warn",
+          });
+        } else {
+          const res = await api.securityScan(query, {
+            documents: selectedDocs && selectedDocs.length ? selectedDocs : null,
+            topK,
+            signal,
+          });
+          setScanRes(res);
+          setVerifyRes(null);
+          setPipelineRes(null);
+          pushToast(`Pre-scan finished: ${res.decision}`, {
+            description: `${res.g2_retained_count} of ${res.g2_evaluated_count} passages kept`,
+            tone: res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
+          });
+        }
+        await refreshTelemetry();
+      } catch (err) {
+        if (isAbortError(err)) {
+          pushToast("Security check canceled", { tone: "info" });
+          return;
+        }
+        const msg = err instanceof Error ? err.message : "Execution failed";
+        setError(msg);
+        pushToast("Playground request failed", { description: msg, tone: "danger" });
       }
-      await refreshTelemetry();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Execution failed";
-      setError(msg);
-      pushToast("Playground request failed", { description: msg, tone: "danger" });
-    } finally {
-      setLoading(false);
-    }
+    });
   };
 
   const activeRawResponse = verifyRes || pipelineRes || scanRes;
@@ -737,6 +744,7 @@ export const SecurityPlaygroundPage: React.FC = () => {
             <Button
               variant="primary"
               loading={loading}
+              loadingText="Running…"
               disabled={backendDisabled}
               onClick={() => void runAction()}
               icon={<Play className="w-3.5 h-3.5" />}
@@ -744,10 +752,17 @@ export const SecurityPlaygroundPage: React.FC = () => {
               Run Security Check
             </Button>
           </div>
+          {loading && <LongRunNotice elapsedSeconds={elapsedSeconds} onCancel={cancel} label="Running security check…" />}
         </div>
       </Card>
 
-      {error && <ErrorState title="Execution Error" message={error} />}
+      {error && (
+        <ErrorState
+          title="Execution Error"
+          message={error}
+          onRetry={() => void runAction()}
+        />
+      )}
 
       {/* Results Area */}
       {loading ? (

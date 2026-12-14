@@ -14,7 +14,6 @@ export * from "./Pagination";
 export * from "./SecurityCards";
 export * from "./Select";
 export * from "./SideDrawer";
-export * from "./StartupSplash";
 export * from "./States";
 export * from "./Tabs";
 export * from "./Toast";

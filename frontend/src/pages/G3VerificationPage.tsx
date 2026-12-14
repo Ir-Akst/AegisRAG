@@ -12,6 +12,7 @@ import {
   Input,
   JsonViewer,
   LoadingSkeleton,
+  LongRunNotice,
   MetricCard,
   PageHeader,
   ResultVerdictBanner,
@@ -20,6 +21,7 @@ import {
   Textarea,
 } from "../components";
 import { useAppContext } from "../app/AppContext";
+import { isAbortError, useAbortableAction } from "../hooks/useAbortableAction";
 import type { CandidateDocInput, G3ClaimView, G3VerifyResponse } from "../types/api";
 
 const G3_PRESET_DOCS: CandidateDocInput[] = [
@@ -82,7 +84,7 @@ export const G3VerificationPage: React.FC = () => {
     "For healthy adults, the maximum safe daily dose of paracetamol is 4000 mg within 24 hours. Exceeding this dose increases liver toxicity risk."
   );
   const [docsJson, setDocsJson] = useState(JSON.stringify(G3_PRESET_DOCS, null, 2));
-  const [loading, setLoading] = useState(false);
+  const { loading, elapsedSeconds, run, cancel } = useAbortableAction();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<G3VerifyResponse | null>(null);
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
@@ -95,28 +97,31 @@ export const G3VerificationPage: React.FC = () => {
       setError("Enter an answer to verify.");
       return;
     }
-    setLoading(true);
     setError(null);
-    try {
-      const docs = docsJson.trim() ? (JSON.parse(docsJson) as CandidateDocInput[]) : null;
-      const res = await api.verifyG3(query, answer, docs);
-      setResult(res);
-      setSelectedClaimId(res.claims[0]?.claim_id || null);
-      pushToast(`G3 Verdict: ${res.verdict}`, {
-        description: `${res.supported_count}/${res.total_claims} facts supported (${res.latency_ms} ms)`,
-        tone:
-          res.verdict === "SUPPORTED"
-            ? "ok"
-            : res.verdict === "CONTRADICTED"
-              ? "danger"
-              : "warn",
-      });
-      await refreshTelemetry();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "G3 verification failed");
-    } finally {
-      setLoading(false);
-    }
+    await run(async (signal) => {
+      try {
+        const docs = docsJson.trim() ? (JSON.parse(docsJson) as CandidateDocInput[]) : null;
+        const res = await api.verifyG3(query, answer, docs, signal);
+        setResult(res);
+        setSelectedClaimId(res.claims[0]?.claim_id || null);
+        pushToast(`G3 Verdict: ${res.verdict}`, {
+          description: `${res.supported_count}/${res.total_claims} facts supported (${res.latency_ms} ms)`,
+          tone:
+            res.verdict === "SUPPORTED"
+              ? "ok"
+              : res.verdict === "CONTRADICTED"
+                ? "danger"
+                : "warn",
+        });
+        await refreshTelemetry();
+      } catch (err) {
+        if (isAbortError(err)) {
+          pushToast("Verification canceled", { tone: "info" });
+          return;
+        }
+        setError(err instanceof Error ? err.message : "G3 verification failed");
+      }
+    });
   };
 
   const sentences = useMemo(() => splitSentenceBoundaries(answer), [answer]);
@@ -217,6 +222,7 @@ export const G3VerificationPage: React.FC = () => {
             <Button
               variant="primary"
               loading={loading}
+              loadingText="Running…"
               disabled={backendDisabled}
               onClick={() => void runG3()}
               icon={<CheckCheck className="w-3.5 h-3.5" />}
@@ -224,10 +230,17 @@ export const G3VerificationPage: React.FC = () => {
               Verify Claims
             </Button>
           </div>
+          {loading && <LongRunNotice elapsedSeconds={elapsedSeconds} onCancel={cancel} label="Running claim NLI verification…" />}
         </div>
       </Card>
 
-      {error && <ErrorState title="G3 Verification Error" message={error} />}
+      {error && (
+        <ErrorState
+          title="G3 Verification Error"
+          message={error}
+          onRetry={() => void runG3()}
+        />
+      )}
 
       {loading ? (
         <Card title="Checking Facts Against Evidence">

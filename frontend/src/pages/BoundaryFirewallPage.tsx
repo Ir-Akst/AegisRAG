@@ -13,6 +13,7 @@ import {
   Input,
   JsonViewer,
   LoadingSkeleton,
+  LongRunNotice,
   MetricCard,
   PageHeader,
   ResultVerdictBanner,
@@ -21,6 +22,7 @@ import {
   Textarea,
 } from "../components";
 import { useAppContext } from "../app/AppContext";
+import { isAbortError, useAbortableAction } from "../hooks/useAbortableAction";
 import type { CandidateDocInput, SecurityScanApiResponse } from "../types/api";
 
 const FIREWALL_FLOW = [
@@ -69,7 +71,7 @@ export const BoundaryFirewallPage: React.FC = () => {
   const { api, auditRecent, connectionState, demoMode, pushToast } = useAppContext();
   const [query, setQuery] = useState("What key size does AES-256 use?");
   const [docsJson, setDocsJson] = useState(JSON.stringify(FIREWALL_TEST_DOCS, null, 2));
-  const [loading, setLoading] = useState(false);
+  const { loading, elapsedSeconds, run, cancel } = useAbortableAction();
   const [error, setError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<SecurityScanApiResponse | null>(null);
   const [submittedDocs, setSubmittedDocs] = useState<CandidateDocInput[]>(FIREWALL_TEST_DOCS);
@@ -78,22 +80,25 @@ export const BoundaryFirewallPage: React.FC = () => {
   const backendDisabled = !demoMode && connectionState === "offline";
 
   const runBoundaryCheck = async () => {
-    setLoading(true);
     setError(null);
-    try {
-      const docs = docsJson.trim() ? (JSON.parse(docsJson) as CandidateDocInput[]) : FIREWALL_TEST_DOCS;
-      setSubmittedDocs(docs);
-      const res = await api.securityScan(query, { documents: docs, topK: 5 });
-      setScanResult(res);
-      pushToast("Boundary Firewall check finished", {
-        description: `${res.g2_retained_count} of ${res.g2_evaluated_count} passages kept safe`,
-        tone: res.g2_retained_count < res.g2_evaluated_count ? "warn" : "ok",
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Firewall scan failed");
-    } finally {
-      setLoading(false);
-    }
+    await run(async (signal) => {
+      try {
+        const docs = docsJson.trim() ? (JSON.parse(docsJson) as CandidateDocInput[]) : FIREWALL_TEST_DOCS;
+        setSubmittedDocs(docs);
+        const res = await api.securityScan(query, { documents: docs, topK: 5, signal });
+        setScanResult(res);
+        pushToast("Boundary Firewall check finished", {
+          description: `${res.g2_retained_count} of ${res.g2_evaluated_count} passages kept safe`,
+          tone: res.g2_retained_count < res.g2_evaluated_count ? "warn" : "ok",
+        });
+      } catch (err) {
+        if (isAbortError(err)) {
+          pushToast("Boundary check canceled", { tone: "info" });
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Firewall scan failed");
+      }
+    });
   };
 
   const docMap = useMemo(() => {
@@ -169,6 +174,7 @@ export const BoundaryFirewallPage: React.FC = () => {
             <Button
               variant="primary"
               loading={loading}
+              loadingText="Running…"
               disabled={backendDisabled}
               onClick={() => void runBoundaryCheck()}
               icon={<Lock className="w-3.5 h-3.5" />}
@@ -176,10 +182,17 @@ export const BoundaryFirewallPage: React.FC = () => {
               Check Boundary Isolation
             </Button>
           </div>
+          {loading && <LongRunNotice elapsedSeconds={elapsedSeconds} onCancel={cancel} label="Checking boundary isolation…" />}
         </div>
       </Card>
 
-      {error && <ErrorState title="Boundary Scan Error" message={error} />}
+      {error && (
+        <ErrorState
+          title="Boundary Scan Error"
+          message={error}
+          onRetry={() => void runBoundaryCheck()}
+        />
+      )}
 
       {loading ? (
         <Card title="Testing Boundary Isolation">

@@ -30,12 +30,14 @@ export const PipelineStageCard: React.FC<PipelineStageCardProps> = ({
   onClick,
   icon,
 }) => {
+  const topHighlights = highlights.slice(0, 3);
+
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        "text-left w-full rounded-[6px] border p-4 transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-3 bg-[var(--surface)]",
+        "text-left w-full h-full rounded-[6px] border p-4 transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-3 bg-[var(--surface)] min-w-0",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
         selected
           ? "border-[var(--navy)]"
@@ -47,16 +49,9 @@ export const PipelineStageCard: React.FC<PipelineStageCardProps> = ({
           : undefined
       }
     >
-      <div className="space-y-2 w-full">
+      <div className="space-y-2.5 w-full">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider font-mono text-[var(--text-3)]">
-            {stageColor && (
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: stageColor }}
-                aria-hidden="true"
-              />
-            )}
             {icon || <Shield className="w-4 h-4 text-[var(--text-3)]" strokeWidth={1.75} />}
             {stageCode}
           </span>
@@ -68,8 +63,8 @@ export const PipelineStageCard: React.FC<PipelineStageCardProps> = ({
           <p className="text-[12px] text-[var(--text-2)] mt-0.5 mb-0">{subtitle}</p>
         </div>
 
-        <ul className="space-y-1 m-0 pl-0 list-none pt-1">
-          {highlights.map((item) => (
+        <ul className="space-y-1 m-0 pl-0 list-none pt-0.5">
+          {topHighlights.map((item) => (
             <li
               key={item}
               className="text-[12px] text-[var(--text-2)] flex items-start gap-1.5"
@@ -81,12 +76,10 @@ export const PipelineStageCard: React.FC<PipelineStageCardProps> = ({
         </ul>
       </div>
 
-      {badgeText && (
-        <div className="pt-2 border-t border-[var(--border)] w-full flex items-center justify-between text-[12px]">
-          <span className="font-mono text-[var(--text-2)]">{badgeText}</span>
-          <span className="text-[var(--accent)] font-medium">Inspect</span>
-        </div>
-      )}
+      <div className="pt-2.5 border-t border-[var(--border)] w-full flex items-center justify-between gap-2 text-[12px]">
+        <span className="font-mono text-[var(--text-3)] truncate">{badgeText || stageCode}</span>
+        <span className="text-[var(--accent)] font-medium shrink-0">View details</span>
+      </div>
     </button>
   );
 };

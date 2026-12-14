@@ -42,8 +42,7 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-[6px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden`}
-        style={{ boxShadow: "var(--shadow-overlay)" }}
+        className={`w-full ${maxWidthClass} rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-[var(--border)]">

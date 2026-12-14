@@ -20,8 +20,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ content, children }) => {
       {visible && (
         <span
           role="tooltip"
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 px-2 py-1 rounded-[4px] text-[11px] font-medium whitespace-nowrap pointer-events-none bg-[var(--primary-btn-bg)] text-[var(--primary-btn-text)] border border-[var(--border)]"
-          style={{ boxShadow: "var(--shadow-overlay)" }}
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 px-2 py-1 rounded-[4px] text-[12px] font-medium whitespace-nowrap pointer-events-none bg-[var(--primary-btn-bg)] text-[var(--primary-btn-text)] border border-[var(--border-strong)]"
         >
           {content}
         </span>

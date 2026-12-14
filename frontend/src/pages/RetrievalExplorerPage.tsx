@@ -23,6 +23,7 @@ import {
   Input,
   JsonViewer,
   LoadingSkeleton,
+  LongRunNotice,
   MetricCard,
   PageHeader,
   Pagination,
@@ -32,6 +33,7 @@ import {
   Tabs,
 } from "../components";
 import { useAppContext } from "../app/AppContext";
+import { isAbortError, useAbortableAction } from "../hooks/useAbortableAction";
 import type { EvidenceItemView, G2DocumentView, RetrievalEvidenceResponse } from "../types/api";
 
 interface RankedPassage {
@@ -47,7 +49,7 @@ export const RetrievalExplorerPage: React.FC = () => {
   const [query, setQuery] = useState("At what temperature does water boil?");
   const [topK, setTopK] = useState(5);
   const [includeTrustScores, setIncludeTrustScores] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const { loading, elapsedSeconds, run, cancel } = useAbortableAction();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RetrievalEvidenceResponse | null>(null);
   const [g2Assessments, setG2Assessments] = useState<G2DocumentView[]>([]);
@@ -63,25 +65,28 @@ export const RetrievalExplorerPage: React.FC = () => {
       setError("Enter a search query.");
       return;
     }
-    setLoading(true);
     setError(null);
-    try {
-      const [retRes, g2Res] = await Promise.all([
-        api.retrieveEvidence(query, topK),
-        includeTrustScores ? api.analyzeG2(query, null, topK).catch(() => null) : Promise.resolve(null),
-      ]);
-      setResult(retRes);
-      setG2Assessments(g2Res?.assessments || []);
-      setPage(1);
-      pushToast("Corpus search complete", {
-        description: `Returned ${retRes.returned_count} passage(s) from ${retRes.corpus_size} docs`,
-        tone: "info",
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Retrieval request failed");
-    } finally {
-      setLoading(false);
-    }
+    await run(async (signal) => {
+      try {
+        const [retRes, g2Res] = await Promise.all([
+          api.retrieveEvidence(query, topK, signal),
+          includeTrustScores ? api.analyzeG2(query, null, topK, signal).catch(() => null) : Promise.resolve(null),
+        ]);
+        setResult(retRes);
+        setG2Assessments(g2Res?.assessments || []);
+        setPage(1);
+        pushToast("Corpus search complete", {
+          description: `Returned ${retRes.returned_count} passage(s) from ${retRes.corpus_size} docs`,
+          tone: "info",
+        });
+      } catch (err) {
+        if (isAbortError(err)) {
+          pushToast("Search canceled", { tone: "info" });
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Retrieval request failed");
+      }
+    });
   };
 
   const rankedPassages: RankedPassage[] = useMemo(() => {
@@ -152,6 +157,7 @@ export const RetrievalExplorerPage: React.FC = () => {
             <Button
               variant="primary"
               loading={loading}
+              loadingText="Searching…"
               disabled={backendDisabled}
               onClick={() => void runRetrieve()}
               icon={<FileSearch className="w-3.5 h-3.5" />}
@@ -160,6 +166,7 @@ export const RetrievalExplorerPage: React.FC = () => {
               Search Corpus
             </Button>
           </div>
+          {loading && <LongRunNotice elapsedSeconds={elapsedSeconds} onCancel={cancel} label="Searching corpus…" />}
 
           <CollapsibleSection title="Advanced options" subtitle={includeTrustScores ? "G2 trust on" : "Search only"}>
             <label className="inline-flex items-center gap-2 text-[13px] cursor-pointer text-[var(--text-2)]">
@@ -183,7 +190,13 @@ export const RetrievalExplorerPage: React.FC = () => {
         </span>
       </div>
 
-      {error && <ErrorState title="Retrieval Error" message={error} />}
+      {error && (
+        <ErrorState
+          title="Retrieval Error"
+          message={error}
+          onRetry={() => void runRetrieve()}
+        />
+      )}
 
       {loading ? (
         <Card title="Searching Corpus">

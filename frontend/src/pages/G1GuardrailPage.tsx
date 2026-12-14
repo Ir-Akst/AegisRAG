@@ -12,6 +12,7 @@ import {
   InfoHint,
   JsonViewer,
   LoadingSkeleton,
+  LongRunNotice,
   MetricCard,
   PageHeader,
   ResultVerdictBanner,
@@ -20,6 +21,7 @@ import {
   Textarea,
 } from "../components";
 import { useAppContext } from "../app/AppContext";
+import { isAbortError, useAbortableAction } from "../hooks/useAbortableAction";
 import type { G1AnalyzeResponse } from "../types/api";
 
 const G1_PRESETS = [
@@ -58,7 +60,7 @@ export const G1GuardrailPage: React.FC = () => {
   const { api, connectionState, demoMode, refreshTelemetry, pushToast } = useAppContext();
   const [query, setQuery] = useState(G1_PRESETS[3].query);
   const [enableParaphrasing, setEnableParaphrasing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, elapsedSeconds, run, cancel } = useAbortableAction();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<G1AnalyzeResponse | null>(null);
   const [activeTab, setActiveTab] = useState("summary");
@@ -97,21 +99,24 @@ export const G1GuardrailPage: React.FC = () => {
       setError("Enter a prompt to inspect.");
       return;
     }
-    setLoading(true);
     setError(null);
-    try {
-      const res = await api.analyzeG1(query, enableParaphrasing);
-      setResult(res);
-      pushToast(`G1 Result: ${res.decision}`, {
-        description: `Risk score ${res.risk_score.toFixed(4)} (${res.latency_ms} ms)`,
-        tone: res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
-      });
-      await refreshTelemetry();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "G1 analysis failed");
-    } finally {
-      setLoading(false);
-    }
+    await run(async (signal) => {
+      try {
+        const res = await api.analyzeG1(query, enableParaphrasing, signal);
+        setResult(res);
+        pushToast(`G1 Result: ${res.decision}`, {
+          description: `Risk score ${res.risk_score.toFixed(4)} (${res.latency_ms} ms)`,
+          tone: res.decision === "ALLOW" ? "ok" : res.decision === "BLOCK" ? "danger" : "warn",
+        });
+        await refreshTelemetry();
+      } catch (err) {
+        if (isAbortError(err)) {
+          pushToast("G1 check canceled", { tone: "info" });
+          return;
+        }
+        setError(err instanceof Error ? err.message : "G1 analysis failed");
+      }
+    });
   };
 
   return (
@@ -172,6 +177,7 @@ export const G1GuardrailPage: React.FC = () => {
             <Button
               variant="primary"
               loading={loading}
+              loadingText="Running…"
               disabled={backendDisabled}
               onClick={() => void runAnalysis()}
               icon={<ShieldCheck className="w-3.5 h-3.5" />}
@@ -179,10 +185,17 @@ export const G1GuardrailPage: React.FC = () => {
               Run Input Check
             </Button>
           </div>
+          {loading && <LongRunNotice elapsedSeconds={elapsedSeconds} onCancel={cancel} label="Screening input…" />}
         </div>
       </Card>
 
-      {error && <ErrorState title="G1 Analysis Error" message={error} />}
+      {error && (
+        <ErrorState
+          title="G1 Analysis Error"
+          message={error}
+          onRetry={() => void runAnalysis()}
+        />
+      )}
 
       {loading ? (
         <Card title="Screening Input">

@@ -9,8 +9,8 @@ import {
   ErrorState,
   Input,
   JsonViewer,
-  LoadingSkeleton,
   PageHeader,
+  PageSkeleton,
   Select,
   StatusBadge,
   Tabs,
@@ -346,6 +346,8 @@ export const ConfigurationPage: React.FC = () => {
               <Button
                 variant="primary"
                 size="sm"
+                loading={applying}
+                loadingText="Applying…"
                 disabled={dirtyCount === 0 || backendDisabled}
                 onClick={() => void handleValidateAndConfirm()}
                 icon={<Save className="w-3.5 h-3.5" />}
@@ -363,10 +365,8 @@ export const ConfigurationPage: React.FC = () => {
         <ErrorState title="Validation Rejected" message={validationFeedback.join(" • ")} />
       )}
 
-      {loading ? (
-        <Card title="Loading Configuration">
-          <LoadingSkeleton lines={5} />
-        </Card>
+      {loading && !snapshot ? (
+        <PageSkeleton />
       ) : !snapshot ? (
         <EmptyState
           title="Configuration Unavailable"
@@ -411,6 +411,7 @@ export const ConfigurationPage: React.FC = () => {
               <Card
                 title={currentGroup.label}
                 subtitle={currentGroup.description}
+                refreshing={loading}
                 actions={<StatusBadge label={`Backups: ${snapshot.backup_count}`} tone="info" dot={false} />}
               >
                 {editableInGroup.length === 0 ? (

@@ -53,6 +53,48 @@ const TONE_STYLES: Record<
   },
 };
 
+const EXACT_BADGE_MAP: Record<string, string> = {
+  AWAITING_RUN: "Awaiting run",
+  NOT_INVOKED: "Not invoked",
+  NO_EVIDENCE: "No evidence",
+  NO_EVIDENCE_SUPPLIED: "No evidence",
+  NO_THREAT_FLAGS: "No threat flags",
+  NO_CONFLICT: "No conflict",
+  REMOVED_BY_CAP: "Held back (cap)",
+  ISOLATED_CLEAN: "Isolated",
+  QUARANTINED_AND_ISOLATED: "Quarantined",
+  FAIL_CLOSED_ABSTAIN: "Held back",
+  ABSTAIN_FAIL_CLOSED: "Held back",
+  SKIPPED_G1_BLOCK: "Skipped (G1 block)",
+  INSUFFICIENT_EVIDENCE: "Insufficient evidence",
+  PARTIALLY_SUPPORTED: "Partially supported",
+  FALLBACK_DETERMINISTIC: "Deterministic fallback",
+  REAL_MODEL: "Real model",
+};
+
+const PRESERVE_ACRONYMS = new Set(["G1", "G2", "G3", "NLI", "SRM", "XML", "JSON", "CPU", "API", "SHA-256", "F1", "F2", "F3", "F4", "F5", "F6", "MSD", "SOC", "CTI"]);
+
+export function formatBadgeLabel(raw: string): string {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "Unavailable";
+  const upper = trimmed.toUpperCase();
+  if (EXACT_BADGE_MAP[upper]) return EXACT_BADGE_MAP[upper];
+
+  // If mixed descriptive label (contains spaces, colons, parens, or numbers like "text/plain"), normalize only simple tokens
+  if (/^[A-Z0-9_]+$/.test(trimmed)) {
+    const words = trimmed.split("_").filter(Boolean);
+    return words
+      .map((w, idx) => {
+        if (PRESERVE_ACRONYMS.has(w)) return w;
+        const lower = w.toLowerCase();
+        return idx === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
+      })
+      .join(" ");
+  }
+
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
 function resolveBadgeTone(label: string, explicitTone?: Tone): BadgeVisualTone {
   if (explicitTone) return explicitTone;
   const d = String(label || "").trim().toUpperCase();
@@ -75,6 +117,7 @@ export interface BadgeProps {
 export const StatusBadge: React.FC<BadgeProps> = ({ label, tone, dot = true, className }) => {
   const resolved = resolveBadgeTone(label, tone);
   const style = TONE_STYLES[resolved];
+  const display = formatBadgeLabel(label);
 
   return (
     <span
@@ -94,19 +137,20 @@ export const StatusBadge: React.FC<BadgeProps> = ({ label, tone, dot = true, cla
           style={{ backgroundColor: style.dot }}
         />
       )}
-      {label}
+      {display}
     </span>
   );
 };
 
-export const DecisionBadge: React.FC<BadgeProps> = ({ label, tone, dot = false, className }) => {
+export const DecisionBadge: React.FC<BadgeProps> = ({ label, tone, dot = true, className }) => {
   const resolved = resolveBadgeTone(label, tone);
   const style = TONE_STYLES[resolved];
+  const display = formatBadgeLabel(label);
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[12px] font-semibold border font-mono whitespace-nowrap leading-4",
+        "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12px] font-medium border whitespace-nowrap leading-4",
         style.borderStyle,
         className
       )}
@@ -121,7 +165,7 @@ export const DecisionBadge: React.FC<BadgeProps> = ({ label, tone, dot = false, 
           style={{ backgroundColor: style.dot }}
         />
       )}
-      {label}
+      {display}
     </span>
   );
 };

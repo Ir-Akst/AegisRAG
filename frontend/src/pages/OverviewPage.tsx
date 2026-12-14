@@ -31,6 +31,7 @@ import {
   JsonViewer,
   MetricCard,
   PageHeader,
+  PageSkeleton,
   StatusBadge,
   Tabs,
 } from "../components";
@@ -48,6 +49,7 @@ import {
 export const OverviewPage: React.FC = () => {
   const {
     connectionState,
+    isRefreshing,
     demoMode,
     setDemoMode,
     health,
@@ -57,6 +59,7 @@ export const OverviewPage: React.FC = () => {
   } = useAppContext();
 
   const [activeTab, setActiveTab] = useState("summary");
+  const isInitialLoading = connectionState === "checking" && !health && !monitoring;
 
   const totalReq = monitoring ? monitoring.total_requests : health?.total_requests;
   const blockedReq = monitoring?.blocked_requests;
@@ -183,6 +186,10 @@ export const OverviewPage: React.FC = () => {
       />
 
       {/* Max 4 Stat Cards */}
+      {isInitialLoading ? (
+        <PageSkeleton />
+      ) : (
+        <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
           label="Requests Checked"
@@ -212,7 +219,7 @@ export const OverviewPage: React.FC = () => {
           subtitle={
             corpusDocs !== undefined
               ? `${formatNumber(corpusDocs)} corpus docs indexed`
-              : "Requires ≥ 5 checks"
+              : "No data yet"
           }
           icon={<Clock className="w-4 h-4" strokeWidth={1.75} />}
         />
@@ -240,8 +247,10 @@ export const OverviewPage: React.FC = () => {
               subtitle="Allowed, flagged, and blocked decisions across G1, G2, and G3."
               footer={
                 monitoring
-                  ? `Live uptime: ${formatDurationSeconds(monitoring.uptime_seconds)} · Verified claims: ${formatNumber(verifiedClaims ?? 0)}`
-                  : "Telemetry unavailable until backend connects"
+                  ? `Live uptime: ${formatDurationSeconds(monitoring.uptime_seconds)} · Verified claims: ${
+                      verifiedClaims !== undefined ? formatNumber(verifiedClaims) : "—"
+                    }`
+                  : "No data yet — connect to backend or enable Preview Sample Data"
               }
             >
               {!monitoring || totalStageEvents === 0 ? (
@@ -282,7 +291,7 @@ export const OverviewPage: React.FC = () => {
               footer={
                 monitoring
                   ? `Corpus documents: ${corpusDocs !== undefined ? formatNumber(corpusDocs) : "—"} · Error rate: ${(monitoring.error_rate * 100).toFixed(2)}%`
-                  : "Distribution unavailable"
+                  : "No data yet"
               }
             >
               {!monitoring || decisionDistributionData.length === 0 ? (
@@ -340,6 +349,7 @@ export const OverviewPage: React.FC = () => {
               <Card
                 title="System Health & Corpus"
                 subtitle="Live readiness from backend services."
+                refreshing={isRefreshing}
                 actions={
                   <Link to="/srm" className="text-[12px] font-medium text-[var(--accent)] hover:underline">
                     Inspect Reasoning Engine
@@ -440,6 +450,7 @@ export const OverviewPage: React.FC = () => {
               <Card
                 title="Recent Security Alerts"
                 subtitle="Latest blocked, flagged, removed, or contradicted items."
+                refreshing={isRefreshing}
                 actions={
                   <Link to="/playground" className="text-[12px] font-medium text-[var(--accent)] hover:underline">
                     Test Threat Cases
@@ -483,6 +494,7 @@ export const OverviewPage: React.FC = () => {
               <Card
                 title="Recent Audit Records"
                 subtitle="Latest tamper-evident log entries."
+                refreshing={isRefreshing}
                 actions={
                   <div className="flex items-center gap-2">
                     {auditRecent && (
@@ -529,6 +541,8 @@ export const OverviewPage: React.FC = () => {
           />
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };

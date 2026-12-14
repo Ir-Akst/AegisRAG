@@ -14,6 +14,7 @@ export interface DataTableProps<T> {
   columns: DataTableColumn<T>[];
   data: T[];
   rowKey: (row: T, index: number) => string;
+  loading?: boolean;
   emptyState?: React.ReactNode;
   renderExpandedRow?: (row: T) => React.ReactNode;
   onRowClick?: (row: T) => void;
@@ -24,6 +25,7 @@ export function DataTable<T>({
   columns,
   data,
   rowKey,
+  loading = false,
   emptyState,
   renderExpandedRow,
   onRowClick,
@@ -39,6 +41,41 @@ export function DataTable<T>({
       return next;
     });
   };
+
+  if (!data.length && loading) {
+    return (
+      <div className="overflow-x-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface)]" aria-busy="true">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-[var(--border)] bg-[var(--surface-2)]">
+              {columns.map((col) => (
+                <th
+                  key={col.key}
+                  className={cn(
+                    "text-[11px] font-medium uppercase tracking-wider text-[var(--text-3)] whitespace-nowrap px-3 py-2",
+                    col.widthClass
+                  )}
+                >
+                  {col.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border)]">
+            {[0, 1, 2, 3].map((rowIdx) => (
+              <tr key={rowIdx} className={compact ? "h-9" : "h-10"}>
+                {columns.map((col) => (
+                  <td key={col.key} className="px-3 py-2">
+                    <div className="h-3.5 w-3/4 rounded-[6px] aegis-skeleton" />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
 
   if (!data.length && emptyState) {
     return <>{emptyState}</>;

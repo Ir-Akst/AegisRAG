@@ -10,8 +10,189 @@
     />
     <meta name="theme-color" content="#1B2A41" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("aegisrag_theme");
+          var dark =
+            saved === "dark" ||
+            (saved === "system" &&
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
+    <style>
+      #aegis-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background-color: #F4F6F9;
+        color: #151B26;
+        font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        opacity: 1;
+        transition: opacity 200ms ease;
+      }
+      html[data-theme="dark"] #aegis-boot {
+        background-color: #0F141C;
+        color: #E6E9EF;
+      }
+      #aegis-boot.aegis-boot--leaving {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .aegis-boot-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        max-width: 320px;
+        width: 100%;
+      }
+      .aegis-boot-title {
+        margin-top: 14px;
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+      }
+      .aegis-boot-title span {
+        color: #0E8F83;
+      }
+      html[data-theme="dark"] .aegis-boot-title span {
+        color: #2DB8AA;
+      }
+      .aegis-boot-sub {
+        margin-top: 4px;
+        font-size: 12px;
+        color: #7A8494;
+      }
+      .aegis-boot-track {
+        position: relative;
+        width: 120px;
+        height: 3px;
+        margin-top: 20px;
+        border-radius: 999px;
+        background-color: #E2E6EC;
+        overflow: hidden;
+      }
+      html[data-theme="dark"] .aegis-boot-track {
+        background-color: #263041;
+      }
+      .aegis-boot-bar {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 48px;
+        border-radius: 999px;
+        background-color: #0E8F83;
+        animation: aegis-boot-sweep 1.4s ease-in-out infinite;
+      }
+      html[data-theme="dark"] .aegis-boot-bar {
+        background-color: #2DB8AA;
+      }
+      @keyframes aegis-boot-sweep {
+        0% { transform: translateX(-48px); }
+        100% { transform: translateX(120px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .aegis-boot-bar {
+          animation: none;
+          width: 72px;
+          transform: translateX(0);
+        }
+        #aegis-boot {
+          transition: none;
+        }
+      }
+      .aegis-boot-status {
+        margin-top: 10px;
+        font-size: 12px;
+        color: #4B5565;
+        min-height: 18px;
+      }
+      html[data-theme="dark"] .aegis-boot-status {
+        color: #A9B2C1;
+      }
+      .aegis-boot-timeout {
+        margin-top: 14px;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: #4B5565;
+      }
+      html[data-theme="dark"] .aegis-boot-timeout {
+        color: #A9B2C1;
+      }
+      .aegis-boot-timeout[data-visible="true"] {
+        display: flex;
+      }
+      .aegis-boot-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .aegis-boot-btn {
+        height: 28px;
+        padding: 0 12px;
+        border-radius: 6px;
+        border: 1px solid #CDD2DA;
+        background: #FFFFFF;
+        color: #151B26;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      html[data-theme="dark"] .aegis-boot-btn {
+        border-color: #263041;
+        background: #161C26;
+        color: #E6E9EF;
+      }
+      .aegis-boot-link {
+        border: none;
+        background: transparent;
+        color: #0E8F83;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        padding: 0;
+        text-decoration: underline;
+      }
+      html[data-theme="dark"] .aegis-boot-link {
+        color: #2DB8AA;
+      }
+    </style>
   </head>
   <body>
+    <div id="aegis-boot" role="status" aria-live="polite" aria-label="Loading AegisRAG">
+      <div class="aegis-boot-box">
+        <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="64" height="64" rx="12" fill="#1B2A41" />
+          <path d="M32 10L50 17V31.5C50 43.2 42.3 52.8 32 56C21.7 52.8 14 43.2 14 31.5V17L32 10Z" fill="#131F31" stroke="#3B82B6" stroke-width="2" stroke-linejoin="round" />
+          <path d="M32 16.5L21 43.5H26.5L29.2 36.2H34.8L37.5 43.5H43L32 16.5ZM30.7 31.8L32 27.8L33.3 31.8H30.7Z" fill="#FFFFFF" />
+          <path d="M25 34.5L30.5 40L43 25.5" stroke="#0E8F83" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <div class="aegis-boot-title">Aegis<span>RAG</span></div>
+        <div class="aegis-boot-sub">RAG Security Platform</div>
+        <div class="aegis-boot-track"><div class="aegis-boot-bar"></div></div>
+        <div id="aegis-boot-status" class="aegis-boot-status">Starting…</div>
+        <div id="aegis-boot-timeout" class="aegis-boot-timeout" data-visible="false">
+          <span>Taking longer than usual</span>
+          <div class="aegis-boot-actions">
+            <button id="aegis-boot-retry" type="button" class="aegis-boot-btn">Retry</button>
+            <button id="aegis-boot-continue" type="button" class="aegis-boot-link">Continue anyway</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

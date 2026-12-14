@@ -123,7 +123,6 @@ export const BenchmarksPage: React.FC = () => {
         title="Benchmarks & Evaluation"
         subtitle="Published accuracy, false-positive, and speed results from the AegisRAG research evaluation."
         showOfflineBanner={false}
-        actions={<StatusBadge label="Static Research Results (Seed=42)" tone="info" />}
       />
 
       {/* Mandatory Disclaimer */}

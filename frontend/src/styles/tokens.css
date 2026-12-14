@@ -40,6 +40,9 @@
   --neutral-soft: #EEF0F3;
   --neutral-dot: #9AA3B2;
 
+  --skeleton-base: #E9ECF1;
+  --skeleton-highlight: #F4F6F9;
+
   /* Stage Identity Colors */
   --stage-g1: #3B82B6;
   --stage-g2: #0E8F83;
@@ -70,7 +73,7 @@
 
   --text: #E6E9EF;
   --text-2: #A9B2C1;
-  --text-3: #7A8494;
+  --text-3: #8791A3;
 
   --navy: #E6E9EF;
   --navy-hover: #FFFFFF;
@@ -82,40 +85,43 @@
   --primary-btn-hover: #FFFFFF;
   --primary-btn-text: #0F141C;
 
-  --success: #2DB8AA;
-  --success-soft: #12302F;
+  --success: #E6E9EF;
+  --success-soft: rgba(30, 158, 106, 0.15);
   --success-dot: #1E9E6A;
 
-  --warning: #D49A1F;
-  --warning-soft: #1B2230;
+  --warning: #E6E9EF;
+  --warning-soft: rgba(212, 154, 31, 0.15);
   --warning-dot: #D49A1F;
 
-  --danger: #D9453B;
-  --danger-soft: #1B2230;
+  --danger: #E6E9EF;
+  --danger-soft: rgba(217, 69, 59, 0.15);
   --danger-dot: #D9453B;
 
-  --info: #3B82B6;
-  --info-soft: #1B2230;
+  --info: #E6E9EF;
+  --info-soft: rgba(59, 130, 182, 0.15);
   --info-dot: #3B82B6;
 
   --neutral: #A9B2C1;
-  --neutral-soft: #1B2230;
+  --neutral-soft: rgba(154, 163, 178, 0.15);
   --neutral-dot: #9AA3B2;
 
-  /* Stage Identity Colors */
+  --skeleton-base: #1E2633;
+  --skeleton-highlight: #263041;
+
+  /* Stage Identity Colors (same color everywhere for the same stage) */
   --stage-g1: #3B82B6;
-  --stage-g2: #2DB8AA;
+  --stage-g2: #0E8F83;
   --stage-fw: #D49A1F;
   --stage-g3: #6B5BD2;
 
   --chart-1: #E6E9EF;
-  --chart-2: #2DB8AA;
+  --chart-2: #0E8F83;
   --chart-3: #3B82B6;
   --chart-4: #D49A1F;
   --chart-5: #9AA3B2;
   --chart-danger: #D9453B;
   --chart-grid: #263041;
-  --chart-axis: #7A8494;
+  --chart-axis: #8791A3;
 
   --shadow-overlay: 0 6px 20px rgba(0, 0, 0, 0.35);
   --backdrop: rgba(15, 20, 28, 0.65);

@@ -25,6 +25,7 @@ import {
   JsonViewer,
   MetricCard,
   PageHeader,
+  PageSkeleton,
   StatusBadge,
   Tabs,
 } from "../components";
@@ -51,9 +52,27 @@ function extractLatencyMs(explanation: string): number | null {
 }
 
 export const MonitoringPage: React.FC = () => {
-  const { api, monitoring, health, demoMode } = useAppContext();
+  const { api, monitoring, health, demoMode, connectionState, isRefreshing } = useAppContext();
 
-  const [timeWindow, setTimeWindow] = useState<TimeWindow>("24h");
+  const [timeWindow, setTimeWindow] = useState<TimeWindow>(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("aegisrag_monitoring_window");
+      if (saved === "15m" || saved === "1h" || saved === "24h" || saved === "7d" || saved === "custom") {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return "24h";
+  });
+
+  useEffect(() => {
+    try {
+      globalThis.localStorage?.setItem("aegisrag_monitoring_window", timeWindow);
+    } catch {
+      // ignore storage errors
+    }
+  }, [timeWindow]);
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [windowLogs, setWindowLogs] = useState<AuditRecordView[]>([]);
@@ -196,6 +215,10 @@ export const MonitoringPage: React.FC = () => {
       )}
 
       {/* Max 4 Primary Stat Cards */}
+      {connectionState === "checking" && !monitoring ? (
+        <PageSkeleton />
+      ) : (
+        <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
           label="Requests / Sec"
@@ -350,6 +373,7 @@ export const MonitoringPage: React.FC = () => {
             <Card
               title="Component Health & Installed Packages"
               subtitle="Live runtime status reported by the backend."
+              refreshing={isRefreshing}
             >
               {!health ? (
                 <EmptyState
@@ -394,6 +418,8 @@ export const MonitoringPage: React.FC = () => {
           </CollapsibleSection>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };
