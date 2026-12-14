@@ -1,0 +1,23 @@
+# Dependencies & test/dev caches
+node_modules/
+/dist/
+/assets/
+/index.html
+/favicon.svg
+tests/
+coverage/
+*.tsbuildinfo
+
+# Environment, logs, docs & VCS
+.env
+.env.*
+*.log
+*.md
+Dockerfile*
+.dockerignore
+.git/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

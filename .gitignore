@@ -1,77 +1,50 @@
-# Python virtual environment
+# Python environments & caches
 .venv/
-
-# Byte-compiled / optimized / DLL files
-__pycache__/
+venv/
+backend/.venv/
+**/__pycache__/
 *.py[cod]
 *$py.class
-
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-edges/
 *.egg-info/
 .eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-*.egg
-MANIFEST
-
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
-
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*,cover
-.hypothesis/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
 
-# Jupyter Notebook
-.ipynb_checkpoints
+# Node / Frontend build & tooling
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+npm-debug.log*
 
-# Environments
-.env
-.env.*
-!.env.example
-
-# IDEs and editors
-.vscode/
-.idea/
-*.sublime-workspace
-*.sublime-project
-
-# OS generated files
-Thumbs.db
-Desktop.ini
-
-
+# Build & distribution
+build/
+dist/
 wheelhouse/
 
-# Local logs, datasets and scratch files
+# Environment & secrets (keep committed templates)
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Docker local overrides
+docker-compose.override.yml
+
+# Logs, runtime backups & local data artifacts
 logs/
-tat
+*.log
+backend/logs/
+backend/configs/backups/
 data/raw/halueval/
 data/raw/hotpotqa/
 data/raw/ms_marco/
@@ -84,5 +57,12 @@ data/processed/ms_marco/
 data/processed/ragtruth/
 data/processed/sft_v1/
 data/processed/sft_v2/
-reports/training_runs/
 data/raw/external_benchmarks/
+reports/training_runs/
+
+# IDEs & OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

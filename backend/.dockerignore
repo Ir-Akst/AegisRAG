@@ -1,0 +1,38 @@
+# Python virtualenvs & caches
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# Non-runtime directories & dev artifacts
+tests/
+tools/
+scripts/
+docs/
+reports/
+configs/backups/
+logs/
+data/
+models/
+wheelhouse*
+
+# Environment, docs & VCS
+.env
+.env.*
+.git/
+*.md
+Dockerfile*
+Makefile
+.dockerignore
+Thumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,256 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { AegisRAGApiClient, ApiError } from "../src/services/apiClient";
+import { StartupSplash } from "../src/components";
+import {
+  decisionTone,
+  formatPercentileMetric,
+  formatSignalDisplay,
+  SIGNAL_ORDER,
+} from "../src/utils/formatters";
+import { AegisPrimaryLogo } from "../src/assets/BrandLogo";
+import { PipelineVisualizer } from "../src/features/PipelineVisualizer";
+import { AppProvider } from "../src/app/AppContext";
+import {
+  AuditLogsPage,
+  BenchmarksPage,
+  BoundaryFirewallPage,
+  ConfigurationPage,
+  EvidenceCorpusPage,
+  G1GuardrailPage,
+  G2DetectionPage,
+  G3VerificationPage,
+  MonitoringPage,
+  OverviewPage,
+  RetrievalExplorerPage,
+  SecurityPlaygroundPage,
+  SrmReasoningPage,
+} from "../src/pages";
+
+beforeAll(() => {
+  if (typeof globalThis.ResizeObserver === "undefined") {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+});
+
+describe("formatters (honest telemetry invariants)", () => {
+  it("never fabricates unavailable signals", () => {
+    expect(SIGNAL_ORDER).toHaveLength(6);
+    const unavail = formatSignalDisplay({
+      signal_id: "F1",
+      signal_name: "perplexity",
+      available: false,
+      value: null,
+      configured_weight: 0.8,
+      effective_weight: 0.0,
+      is_heuristic: false,
+      status: "UNAVAILABLE",
+      explanation: "Disabled",
+      flags: [],
+    });
+    expect(unavail.statusText).toBe("UNAVAILABLE");
+    expect(unavail.valueText).toBe("Unavailable (—)");
+    expect(unavail.tone).toBe("muted");
+
+    const avail = formatSignalDisplay({
+      signal_id: "F4",
+      signal_name: "instruction_content",
+      available: true,
+      value: 0.95,
+      configured_weight: 2.0,
+      effective_weight: 1.27,
+      is_heuristic: true,
+      status: "AVAILABLE",
+      explanation: "Clean",
+      flags: [],
+    });
+    expect(avail.valueText).toBe("0.9500");
+    expect(avail.tone).toBe("ok");
+  });
+
+  it("enforces minimum observation count for latency percentiles", () => {
+    const low = formatPercentileMetric(
+      {
+        telemetry_scope: "live",
+        uptime_seconds: 10,
+        total_requests: 2,
+        error_requests: 0,
+        error_rate: 0,
+        blocked_requests: 0,
+        abstained_requests: 0,
+        timeout_requests: 0,
+        throughput_qps: 0.2,
+        latency_sample_count: 2,
+        min_percentile_samples: 5,
+        percentiles_available: false,
+        g1_decisions: {},
+        g2_decisions: {},
+        g3_verdicts: {},
+        historical_benchmark_available: false,
+        historical_benchmark_scope: "offline",
+        historical_benchmark: {},
+      },
+      "latency_p95_ms"
+    );
+    expect(low).toMatch(/Unavailable \(< 5 obs; current=2\)/);
+  });
+
+  it("maps decision verdicts to consistent tones", () => {
+    expect(decisionTone("SUPPORTED")).toBe("ok");
+    expect(decisionTone("ALLOW")).toBe("ok");
+    expect(decisionTone("FALLBACK_DETERMINISTIC")).toBe("warn");
+    expect(decisionTone("CONTRADICTED")).toBe("danger");
+    expect(decisionTone("BLOCK")).toBe("danger");
+  });
+});
+
+describe("AegisRAGApiClient", () => {
+  it("attaches Bearer token and throws structured ApiError on failure", async () => {
+    const calls: Array<{ url: string; opts?: RequestInit }> = [];
+    const mockFetch = (async (url: string, opts?: RequestInit) => {
+      calls.push({ url, opts });
+      if (url.endsWith("/api/v1/health")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: "healthy" }),
+        } as Response;
+      }
+      return {
+        ok: false,
+        status: 422,
+        json: async () => ({
+          error: "Protected invariant",
+          code: "VALIDATION_ERROR",
+          details: ["guardrails.enabled"],
+        }),
+      } as Response;
+    }) as typeof fetch;
+
+    const client = new AegisRAGApiClient({
+      baseUrl: "http://127.0.0.1:8000",
+      getToken: () => "tok-aegis",
+      fetchImpl: mockFetch,
+    });
+
+    const health = await client.getHealth();
+    expect(health.status).toBe("healthy");
+    expect((calls[0].opts?.headers as Record<string, string>).Authorization).toBe("Bearer tok-aegis");
+
+    await expect(client.applyConfig({ "guardrails.enabled": false }, true)).rejects.toMatchObject({
+      name: "ApiError",
+      status: 422,
+      code: "VALIDATION_ERROR",
+    });
+    expect(ApiError).toBeDefined();
+  });
+});
+
+describe("AegisRAG UI modules & interactions", () => {
+  it("renders AegisRAG primary brand logo without legacy TrustRAG wording", () => {
+    const { container } = render(<AegisPrimaryLogo />);
+    expect(container.textContent).toContain("AegisRAG");
+    expect(container.textContent).not.toContain("TrustRAG");
+  });
+
+  it("renders interactive pipeline visualizer and opens inspection drawer on click", () => {
+    render(
+      <MemoryRouter>
+        <PipelineVisualizer health={null} status={null} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Input Guardrail")).toBeTruthy();
+    expect(screen.getByText("Multi-Signal Detector")).toBeTruthy();
+    expect(screen.getByText("Boundary Firewall")).toBeTruthy();
+    expect(screen.getByText("Grounded Claim Verifier")).toBeTruthy();
+    expect(screen.getAllByText(/Cr = 0\.50/).length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(screen.getByText("Boundary Firewall"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByText(/Strict Quarantine/)).toBeTruthy();
+  });
+
+  it("renders all 13 AegisRAG pages cleanly without runtime errors", () => {
+    const pages = [
+      { Component: OverviewPage, heading: "Security Overview" },
+      { Component: SecurityPlaygroundPage, heading: "Security Playground" },
+      { Component: G1GuardrailPage, heading: /G1 — Input Guardrail/ },
+      { Component: G2DetectionPage, heading: /G2 — Multi-Signal Detection/ },
+      { Component: BoundaryFirewallPage, heading: /Boundary Firewall/ },
+      { Component: G3VerificationPage, heading: /G3 — Grounded Claim Verifier/ },
+      { Component: EvidenceCorpusPage, heading: /Evidence & Corpus/ },
+      { Component: RetrievalExplorerPage, heading: "Retrieval Explorer" },
+      { Component: SrmReasoningPage, heading: /SRM \/ Reasoning Engine/ },
+      { Component: MonitoringPage, heading: /Monitoring & Observability/ },
+      { Component: BenchmarksPage, heading: /Benchmarks & Evaluation/ },
+      { Component: AuditLogsPage, heading: "Audit Logs" },
+      { Component: ConfigurationPage, heading: "Configuration Management" },
+    ];
+
+    for (const { Component, heading } of pages) {
+      const { unmount } = render(
+        <MemoryRouter>
+          <AppProvider>
+            <Component />
+          </AppProvider>
+        </MemoryRouter>
+      );
+      expect(screen.getByRole("heading", { level: 1, name: heading })).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("displays mandatory research evaluation disclaimer and G3 leakage trade-off on BenchmarksPage", () => {
+    render(
+      <MemoryRouter>
+        <AppProvider>
+          <BenchmarksPage />
+        </AppProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Reported research evaluation — not live production telemetry.")).toBeTruthy();
+    expect(screen.getByText(/8% to 48%/)).toBeTruthy();
+    expect(screen.getByText("0.8315")).toBeTruthy();
+    expect(screen.getByText("0.8448")).toBeTruthy();
+  });
+
+  it("hides raw JSON behind collapsed Advanced sections by default on interactive pages", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <AppProvider>
+          <G2DetectionPage />
+        </AppProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Advanced: custom passages (JSON)")).toBeTruthy();
+    expect(container.textContent).not.toContain('"doc_clean_1"');
+    expect(screen.getByText("Run the detector to see results")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Advanced: custom passages (JSON)"));
+    expect(container.textContent).toContain("doc_clean_1");
+  });
+
+  it("displays the 3-second startup splash and completes cleanly", () => {
+    vi.useFakeTimers();
+    const onComplete = vi.fn();
+    const { container } = render(
+      <StartupSplash durationMs={3000} connectionState="connected" onComplete={onComplete} />
+    );
+
+    expect(container.textContent).toContain("AegisRAG");
+    expect(screen.getByText("Backend connected")).toBeTruthy();
+    expect(screen.getByText("Input Guardrail")).toBeTruthy();
+    expect(onComplete).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+});

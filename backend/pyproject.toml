@@ -1,0 +1,93 @@
+[project]
+name = "trustrag"
+version = "0.1.0"
+description = "TrustRAG Phase 00 foundation"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+
+[project.urls]
+Homepage = "https://example.com/trustrag"
+
+[project.scripts]
+trustrag-data = "trustrag.data.cli:main"
+trustrag-pipeline = "trustrag.pipeline.cli:main"
+trustrag-api = "trustrag.api.server:main"
+
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["trustrag"]
+
+[tool.setuptools.package-data]
+"*" = ["configs/*.yaml", "configs/adaptive/*.json"]
+
+[tool.mypy]
+mypy_path = "src"
+ignore_missing_imports = true
+explicit_package_bases = true
+warn_unused_configs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+markers = [
+    "integration: marks tests as integration tests requiring deliberate invocation (deselect with '-m \"not integration\"')",
+]
+addopts = "-m 'not integration'"
+
+[dependency-groups]
+core = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "pydantic",
+    "pydantic-settings",
+    "pyyaml",
+    "python-dotenv",
+    "tqdm",
+    "requests",
+    "httpx",
+    "tenacity",
+]
+ml = [
+    "torch",
+    "transformers",
+    "datasets>=2.15,<3",
+    "sentence-transformers",
+    "accelerate",
+    "tokenizers",
+    "scikit-learn",
+    "xgboost",
+    "joblib",
+    "faiss-cpu",
+]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "pytest-asyncio",
+    "ruff",
+    "mypy",
+    "pre-commit",
+    "ipykernel",
+]
+api = [
+    "aiohttp",
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+]
+experiment = [
+    "mlflow",
+    "matplotlib",
+    "plotly",
+]
+optional-llm = [
+    "openai",
+    "google-genai",
+    "anthropic",
+]
