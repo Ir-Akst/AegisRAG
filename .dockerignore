@@ -1,12 +1,45 @@
-# Ignore Python virtual environment
+# Git & IDE
+.git/
+.github/
+.vscode/
+.idea/
+
+# Python virtualenvs & caches
 .venv/
+venv/
+backend/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
 
-# Ignore compiled files
-__pycache__/
-*.pyc
-*.pyo
+# Node & build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/assets/
 
-# Ignore OS files
+# Heavy runtime data, models, logs & reports (mounted via volumes, not baked into images)
+data/
+models/
+logs/
+backend/logs/
+backend/configs/backups/
+reports/
+docs/
+artifacts/
+wheelhouse/
+
+# Secrets & local env
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+
+# Documentation & OS clutter
+*.md
 Thumbs.db
 Desktop.ini
-
+.DS_Store
